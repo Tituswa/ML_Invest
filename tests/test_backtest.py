@@ -1,7 +1,9 @@
 import numpy as np
 from dataclasses import replace
 
-from bot.backtest import run_backtest, write_report
+import pandas as pd
+
+from bot.backtest import default_variants, run_backtest, write_report
 from bot.config import SETTINGS
 
 
@@ -22,3 +24,22 @@ def test_backtest_with_sector_cap(prices, tmp_project):
     sectors = {s: f"Branche{i % 4}" for i, s in enumerate(prices.close.columns)}
     result = run_backtest(prices, settings, sectors=sectors)
     assert np.isfinite(result.metrics().values).all()
+
+
+def test_all_variants_in_one_run(prices, tmp_project):
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300,
+                       backtest_retrain_every=126, max_per_sector=3)
+    sectors = {s: f"Branche{i % 4}" for i, s in enumerate(prices.close.columns)}
+    variants = default_variants(settings)
+    result = run_backtest(prices, settings, sectors=sectors, variants=variants)
+    assert set(variants) | {"SPY", "Alle gleich"} == set(result.returns.columns)
+    # Wöchentlich umschichten erzeugt mehr Umschichtungen, aber jede einzeln mit ähnlichem Umsatz
+    assert all(np.isfinite(v) for v in result.turnover.values())
+    write_report(result, settings)
+    report = (tmp_project / "reports" / "backtest.md").read_text()
+    assert "Umsatz p.a." in report and "5 Neu (alles zusammen)" in report
+
+    # Eine Variante im Mehrfachlauf muss genau dasselbe ergeben wie allein gerechnet
+    name = "4 + Vola Grenze"
+    alone = run_backtest(prices, settings, sectors=sectors, variants={name: variants[name]})
+    pd.testing.assert_series_equal(alone.returns[name], result.returns[name])

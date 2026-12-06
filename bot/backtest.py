@@ -6,10 +6,14 @@ tun so, als wäre das jeweils "heute":
 
   * Alle 63 Handelstage wird das Modell neu trainiert, aber NUR mit Daten,
     die an diesem Tag schon bekannt waren.
-  * Jede Woche wird das Depot nach der Rangliste des Modells umgeschichtet.
+  * Alle 2 Wochen wird das Depot nach der Rangliste des Modells umgeschichtet.
   * Für jeden Umschichtungsumsatz werden Handelskosten abgezogen.
 
-Verglichen wird mit:
+Es werden mehrere Varianten gleichzeitig gerechnet (alter Rhythmus, ohne
+Grenzen, nur Branchengrenze, nur Vola Grenze, alles zusammen). So siehst du
+in einem Lauf, welche Regel was bewirkt.
+
+Verglichen wird außerdem mit:
   * SPY (S&P 500 ETF kaufen und liegen lassen)
   * "Alle gleich": alle Aktien des Universums mit gleichem Gewicht.
     Ist das ML Depot nicht besser als das, hat das Modell nichts gelernt.
@@ -27,7 +31,7 @@ from __future__ import annotations
 
 import argparse
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
@@ -37,7 +41,7 @@ from . import config
 from .config import SETTINGS, Settings
 from .data import PriceData, load_prices, today_ny
 from .features import FEATURE_COLUMNS, build_features, build_target
-from .portfolio import select_portfolio, target_weights
+from .portfolio import filter_candidates, select_portfolio, target_weights
 from .report import markdown_table
 
 log = logging.getLogger(__name__)
@@ -46,9 +50,10 @@ TRADING_DAYS = 252
 
 @dataclass
 class BacktestResult:
-    returns: pd.DataFrame   # tägliche Renditen: Spalten "ML Depot", "SPY", "Alle gleich"
-    turnover: float         # durchschnittlicher Umsatz pro Umschichtung
+    returns: pd.DataFrame          # tägliche Renditen, eine Spalte je Variante plus "SPY" und "Alle gleich"
+    turnover: dict[str, float]     # durchschnittlicher Umsatz pro Umschichtung je Variante
     n_retrains: int
+    variants: dict[str, Settings]  # Einstellungen je Variante
 
     @property
     def equity(self) -> pd.DataFrame:
@@ -76,8 +81,47 @@ def performance_metrics(daily: pd.Series) -> dict[str, float]:
     }
 
 
-def run_backtest(prices: PriceData, settings: Settings = SETTINGS,
-                 sectors: dict[str, str] | None = None) -> BacktestResult:
+def default_variants(settings: Settings = SETTINGS) -> dict[str, Settings]:
+    """
+    Die Varianten, die der Backtest gleichzeitig vergleicht.
+
+    Variante 2 ist die Basis für den Vergleich der Grenzen: Sie unterscheidet
+    sich von 3, 4 und 5 jeweils nur in den Grenzen, nicht im Rhythmus.
+    """
+    base = replace(settings, max_per_sector=None, vol_exclude_top=None)
+    return {
+        "1 Alt (wöchentlich, ohne Grenzen)": replace(base, backtest_rebalance_every=5),
+        "2 Alle 2 Wochen, ohne Grenzen": base,
+        "3 + Branchengrenze": replace(base, max_per_sector=settings.max_per_sector),
+        "4 + Vola Grenze": replace(base, vol_exclude_top=settings.vol_exclude_top),
+        "5 Neu (alles zusammen)": settings,
+    }
+
+
+@dataclass
+class _Book:
+    """Buchhaltung einer Variante während des Backtests."""
+    settings: Settings
+    weights: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))
+    returns: list = field(default_factory=list)
+    turnovers: list = field(default_factory=list)
+
+
+def run_backtest(
+    prices: PriceData,
+    settings: Settings = SETTINGS,
+    sectors: dict[str, str] | None = None,
+    variants: dict[str, Settings] | None = None,
+) -> BacktestResult:
+    """
+    Rechnet eine oder mehrere Varianten gleichzeitig.
+
+    Ohne `variants` wird nur `settings` unter dem Namen "ML Depot" gerechnet.
+    Modell, Training und Horizont kommen immer aus `settings`, nur die
+    Portfolioregeln (Rhythmus, Grenzen, ...) unterscheiden sich je Variante.
+    Dadurch muss das Modell nur einmal trainiert werden.
+    """
+    variants = variants or {"ML Depot": settings}
     bench = settings.benchmark
     close = prices.close.drop(columns=[bench], errors="ignore")
     volume = prices.volume.drop(columns=[bench], errors="ignore")
@@ -95,9 +139,9 @@ def run_backtest(prices: PriceData, settings: Settings = SETTINGS,
         )
 
     date_level = data.index.get_level_values("date")
-    weights = pd.Series(dtype=float)
+    books = {name: _Book(v) for name, v in variants.items()}
     booster = None
-    rows, turnovers, n_retrains = [], [], 0
+    n_retrains = 0
 
     for i in range(start, len(dates) - 1):
         today, tomorrow = dates[i], dates[i + 1]
@@ -109,36 +153,40 @@ def run_backtest(prices: PriceData, settings: Settings = SETTINGS,
             train_rows = data[date_level <= cutoff].dropna(subset=["target"])
             booster = ml.train(train_rows[FEATURE_COLUMNS], train_rows["target"])
             n_retrains += 1
+            log.info("Backtest: Training %d am %s", n_retrains, today.date())
 
-        # 2. Umschichten
-        cost = 0.0
-        if step % settings.backtest_rebalance_every == 0:
-            X_today = X.xs(today, level="date")
-            prices_today = close.loc[today, X_today.index]
-            X_today = X_today[prices_today >= settings.min_price]
-            scores = ml.predict(booster, X_today)
-            chosen = select_portfolio(scores, weights[weights > 0].index, settings.top_n, settings.keep_rank,
-                                      sectors=sectors, max_per_sector=settings.max_per_sector)
-            new_weights = pd.Series(target_weights(chosen, settings.max_weight, settings.cash_buffer))
-            turnover = new_weights.sub(weights, fill_value=0).abs().sum()
-            turnovers.append(turnover)
-            cost = turnover * settings.cost_bps / 10_000
-            weights = new_weights
+        X_today = None
+        r = daily_ret.loc[tomorrow]
+        for book in books.values():
+            s = book.settings
+            # 2. Umschichten, wenn diese Variante an der Reihe ist
+            cost = 0.0
+            if step % s.backtest_rebalance_every == 0:
+                if X_today is None:  # nur einmal pro Tag berechnen, gilt für alle Varianten
+                    X_today = X.xs(today, level="date")
+                    scores_all = ml.predict(booster, X_today)
+                candidates = filter_candidates(X_today, close.loc[today], s.min_price, s.vol_exclude_top)
+                chosen = select_portfolio(scores_all.loc[candidates.index], book.weights[book.weights > 0].index,
+                                          s.top_n, s.keep_rank, sectors=sectors, max_per_sector=s.max_per_sector)
+                new_weights = pd.Series(target_weights(chosen, s.max_weight, s.cash_buffer))
+                turnover = new_weights.sub(book.weights, fill_value=0).abs().sum()
+                book.turnovers.append(turnover)
+                cost = turnover * s.cost_bps / 10_000
+                book.weights = new_weights
 
-        # 3. Einen Tag Rendite verbuchen (Bargeld bringt 0 %)
-        r = daily_ret.loc[tomorrow, weights.index].fillna(0.0)
-        port_return = float((weights * r).sum()) - cost
-        grown = weights * (1 + r)
-        cash = 1 - weights.sum()
-        weights = grown / (grown.sum() + cash)
-        rows.append((tomorrow, port_return))
+            # 3. Einen Tag Rendite verbuchen (Bargeld bringt 0 %)
+            w = book.weights
+            rr = r.reindex(w.index).fillna(0.0)
+            book.returns.append((tomorrow, float((w * rr).sum()) - cost))
+            grown = w * (1 + rr)
+            book.weights = grown / (grown.sum() + (1 - w.sum()))
 
-    strategy = pd.Series(dict(rows), name="ML Depot")
-    result = pd.DataFrame({"ML Depot": strategy})
+    result = pd.DataFrame({name: pd.Series(dict(b.returns)) for name, b in books.items()})
     if bench in prices.close.columns:
-        result["SPY"] = prices.close[bench].pct_change(fill_method=None).reindex(strategy.index)
-    result["Alle gleich"] = daily_ret.mean(axis=1).reindex(strategy.index)
-    return BacktestResult(result.fillna(0.0), float(np.mean(turnovers)) if turnovers else 0.0, n_retrains)
+        result["SPY"] = prices.close[bench].pct_change(fill_method=None).reindex(result.index)
+    result["Alle gleich"] = daily_ret.mean(axis=1).reindex(result.index)
+    turnover = {name: float(np.mean(b.turnovers)) if b.turnovers else 0.0 for name, b in books.items()}
+    return BacktestResult(result.fillna(0.0), turnover, n_retrains, variants)
 
 
 def write_report(result: BacktestResult, settings: Settings = SETTINGS) -> None:
@@ -150,21 +198,38 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS) -> None:
     fmt.index.name = "Strategie"
     for col in m.columns:
         fmt[col] = m[col].map(lambda v: f"{v:.2f}" if col == "Sharpe Ratio" else f"{v:.1%}")
+    # Umsatz pro Jahr: Umsatz je Umschichtung x Umschichtungen pro Jahr
+    yearly_turnover = {name: result.turnover[name] * TRADING_DAYS / v.backtest_rebalance_every
+                       for name, v in result.variants.items()}
+    fmt["Umsatz p.a."] = [f"{yearly_turnover[n]:.0%}" if n in yearly_turnover else "" for n in fmt.index]
+
+    variant_lines = "\n".join(
+        f"* **{name}**: Umschichtung alle {v.backtest_rebalance_every} Handelstage, "
+        f"Branchengrenze: {v.max_per_sector or 'keine'}, "
+        f"Vola Grenze: {f'oberste {v.vol_exclude_top:.0%} ausgeschlossen' if v.vol_exclude_top else 'keine'}"
+        for name, v in result.variants.items()
+    )
 
     start, end = result.returns.index[0].date(), result.returns.index[-1].date()
     text = f"""# Backtest Ergebnis
 
-Zeitraum: {start} bis {end}
-Aktien im Depot: {settings.top_n} (höchstens {settings.max_per_sector or "beliebig viele"} je Branche), Umschichtung alle {settings.backtest_rebalance_every} Handelstage,
-neues Training alle {settings.backtest_retrain_every} Handelstage ({result.n_retrains} Trainings insgesamt)
-Angenommene Kosten: {settings.cost_bps} Basispunkte je Umsatz, durchschnittlicher Umsatz je Umschichtung: {result.turnover:.0%}
+Zeitraum: {start} bis {end}  
+Aktien im Depot: {settings.top_n}, neues Training alle {settings.backtest_retrain_every} Handelstage
+({result.n_retrains} Trainings insgesamt, für alle Varianten dasselbe Modell)  
+Angenommene Kosten: {settings.cost_bps} Basispunkte je Umsatz
 
 {markdown_table(fmt)}
 
+**Varianten:**
+{variant_lines}
+
 **So liest du das:**
 * *Alle gleich* ist der wichtigste Vergleich. Liegt das ML Depot nicht klar darüber, bringt das Modell keinen echten Mehrwert.
-* *Sharpe Ratio* = Rendite im Verhältnis zur Schwankung. Höher ist besser.
+* *Sharpe Ratio* = Rendite im Verhältnis zur Schwankung. Höher ist besser. Das ist die fairste Zahl, um
+  Varianten mit unterschiedlichem Risiko zu vergleichen.
 * *Max. Verlust* = größter Rückgang vom Höchststand. So viel hättest du zwischenzeitlich aushalten müssen.
+* *Umsatz p.a.* = wie oft das Depot pro Jahr rechnerisch komplett getauscht wird (100 % = einmal).
+* Die Wirkung einer Grenze siehst du im Vergleich mit Variante 2, weil sich nur die Grenze unterscheidet.
 
 **Einschränkungen:** Survivorship Bias (nur heutige Indexmitglieder), Handel zum Schlusskurs,
 keine Steuern. Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft.
@@ -178,6 +243,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Backtest der ML Strategie")
     parser.add_argument("--provider", default="alpaca", choices=["alpaca", "yfinance"])
     parser.add_argument("--years", type=int, default=8, help="Jahre an Kursdaten")
+    parser.add_argument("--only-current", action="store_true",
+                        help="Nur die aktuelle Einstellung testen statt aller Varianten")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -185,7 +252,8 @@ def main(argv: list[str] | None = None) -> None:
     start = today_ny() - pd.DateOffset(years=args.years)
     prices = load_prices(symbols, start=start, provider=args.provider)
 
-    result = run_backtest(prices, sectors=load_sp500_sectors())
+    variants = None if args.only_current else default_variants()
+    result = run_backtest(prices, sectors=load_sp500_sectors(), variants=variants)
     write_report(result)
     print(result.metrics().round(3).to_string())
 

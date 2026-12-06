@@ -4,10 +4,11 @@ Der tägliche Lauf. Wird von GitHub Actions an jedem Börsentag gestartet.
 Ablauf:
   1. Ist die Börse offen? Wenn nicht (Feiertag), passiert nichts.
   2. Modell zu alt (oder noch keins da)? -> Kurse der letzten Jahre laden und neu trainieren.
-  3. Umschichtung fällig (einmal pro Woche)?
+  3. Umschichtung fällig (alle 2 Wochen)?
        -> aktuelle Merkmale berechnen
        -> Modell bewertet alle Aktien
-       -> Zieldepot bestimmen
+       -> schwankungsstärkste 20 % aussortieren
+       -> Zieldepot bestimmen (höchstens 4 Aktien je Branche)
        -> Kauf und Verkaufsorders an das Alpaca Papierdepot schicken
   4. Depotwert protokollieren und Bericht schreiben.
 
@@ -33,7 +34,7 @@ from . import config
 from .config import SETTINGS, Settings
 from .data import PriceData, load_prices, today_ny
 from .features import build_features, latest_features
-from .portfolio import plan_orders, select_portfolio, target_weights
+from .portfolio import filter_candidates, plan_orders, select_portfolio, target_weights
 from .report import append_trades, update_equity_log, write_status_report
 from .state import BotState, load_state, save_state
 from .universe import load_sp500_sectors, load_sp500_tickers
@@ -105,7 +106,7 @@ def run(
 
         X_latest = latest_features(build_features(stocks.close, stocks.volume))
         last_close = stocks.close.ffill().iloc[-1]
-        X_latest = X_latest[last_close.reindex(X_latest.index) >= settings.min_price]
+        X_latest = filter_candidates(X_latest, last_close, settings.min_price, settings.vol_exclude_top)
         scores = ml.predict(booster, X_latest).sort_values(ascending=False)
         top_scores = scores
 
@@ -131,7 +132,7 @@ def run(
             state.last_rebalance = today.isoformat()
         notes.append(f"Umschichtung: {len(orders)} Orders, Zieldepot mit {len(chosen)} Aktien.")
     else:
-        notes.append("Keine Umschichtung fällig (wöchentlicher Rhythmus).")
+        notes.append(f"Keine Umschichtung fällig (Rhythmus: alle {settings.rebalance_every_days} Tage).")
 
     # 4. Protokoll und Bericht
     if prices is None or bench not in prices.close.columns:

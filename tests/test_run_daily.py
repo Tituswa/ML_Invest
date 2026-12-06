@@ -43,9 +43,13 @@ def test_full_daily_cycle(prices, tmp_project):
     out2 = run(broker, make_loader(prices), universe, date.fromordinal(today.toordinal() + 1), settings)
     assert not out2["retrained"] and not out2["rebalanced"]
 
-    # Eine Woche später: Umschichtung, aber kein Training
+    # Eine Woche später: noch nichts fällig (Rhythmus 2 Wochen)
     out3 = run(broker, make_loader(prices), universe, date.fromordinal(today.toordinal() + 7), settings)
-    assert out3["rebalanced"] and not out3["retrained"]
+    assert not out3["rebalanced"]
+
+    # Zwei Wochen später: Umschichtung, aber kein Training
+    out4 = run(broker, make_loader(prices), universe, date.fromordinal(today.toordinal() + 14), settings)
+    assert out4["rebalanced"] and not out4["retrained"]
 
 
 def test_market_closed_does_nothing(prices, tmp_project):

@@ -29,6 +29,26 @@ class PlannedOrder:
         return f"{verb}        {self.symbol:<6} für {self.notional:,.2f} $"
 
 
+def filter_candidates(
+    features_today: pd.DataFrame,
+    last_close: pd.Series,
+    min_price: float,
+    vol_exclude_top: float | None,
+) -> pd.DataFrame:
+    """
+    Entfernt Aktien, die wir grundsätzlich nicht kaufen wollen:
+      * Kurs unter `min_price` (sehr billige Aktien sind oft besonders riskant)
+      * die schwankungsstärksten Aktien: `vol_exclude_top=0.20` schließt die
+        oberen 20 % aus. Das Merkmal "vol_63" ist bereits ein Rang von 0 bis 1
+        (1 = höchste Schwankung der letzten 63 Handelstage), deshalb reicht
+        ein einfacher Vergleich.
+    """
+    keep = last_close.reindex(features_today.index) >= min_price
+    if vol_exclude_top:
+        keep &= features_today["vol_63"] <= 1 - vol_exclude_top
+    return features_today[keep]
+
+
 def select_portfolio(
     scores: pd.Series,
     current: Iterable[str],

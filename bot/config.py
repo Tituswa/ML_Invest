@@ -40,6 +40,8 @@ class Settings:
     min_price: float = 5.0      # Aktien unter 5 $ werden nicht gekauft
     max_per_sector: int | None = 4  # höchstens 4 Aktien aus derselben Branche (gegen Klumpenrisiko)
                                     # None = keine Grenze
+    vol_exclude_top: float | None = 0.20  # die 20 % schwankungsstärksten Aktien (letzte 3 Monate)
+                                          # werden nicht gekauft. None = keine Grenze
 
     # Modell
     horizon_days: int = 20      # das Modell schätzt, welche Aktien in den nächsten
@@ -47,13 +49,13 @@ class Settings:
     history_years: int = 6      # so viele Jahre Kurse werden zum Training geladen
 
     # Zeitplan
-    rebalance_every_days: int = 7   # Depot wird höchstens einmal pro Woche umgeschichtet
+    rebalance_every_days: int = 14  # Depot wird alle 2 Wochen umgeschichtet
     retrain_every_days: int = 30    # Modell wird etwa einmal im Monat neu trainiert
 
     # Backtest (Simulation mit historischen Daten)
     cost_bps: float = 5.0           # angenommene Handelskosten: 5 Basispunkte = 0,05 % pro Umsatz
     backtest_retrain_every: int = 63    # im Backtest alle 63 Handelstage (ca. 3 Monate) neu trainieren
-    backtest_rebalance_every: int = 5   # im Backtest jede Woche (5 Handelstage) umschichten
+    backtest_rebalance_every: int = 10  # im Backtest alle 2 Wochen (10 Handelstage) umschichten
     backtest_min_train_days: int = 504  # mindestens 2 Jahre Daten, bevor zum ersten Mal trainiert wird
 
     # Daten

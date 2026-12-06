@@ -52,3 +52,12 @@ def test_no_cap_when_disabled():
     scores = pd.Series({f"S{i}": 100 - i for i in range(10)})
     sectors = {f"S{i}": "Tech" for i in range(10)}
     assert len(select_portfolio(scores, [], 5, 10, sectors=sectors, max_per_sector=None)) == 5
+
+
+def test_filter_candidates_excludes_most_volatile_and_cheap():
+    from bot.portfolio import filter_candidates
+    X = pd.DataFrame({"vol_63": [0.1, 0.5, 0.79, 0.81, 1.0, 0.2]}, index=list("ABCDEF"))
+    close = pd.Series({"A": 50, "B": 50, "C": 50, "D": 50, "E": 50, "F": 3})
+    kept = filter_candidates(X, close, min_price=5, vol_exclude_top=0.2)
+    assert list(kept.index) == ["A", "B", "C"]   # D, E zu volatil, F zu billig
+    assert list(filter_candidates(X, close, 5, None).index) == list("ABCDE")
