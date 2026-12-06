@@ -1,0 +1,63 @@
+"""Kompletter Tageslauf mit simuliertem Broker und künstlichen Kursen."""
+
+from dataclasses import replace
+from datetime import date
+
+import pandas as pd
+
+from bot.broker import SimulatedBroker
+from bot.config import SETTINGS
+from bot.run_daily import run
+from bot.state import load_state
+
+
+def make_loader(prices):
+    def loader(symbols, start):
+        sub = prices.subset(symbols)
+        sub.close = sub.close[sub.close.index >= pd.Timestamp(start)]
+        sub.volume = sub.volume.loc[sub.close.index]
+        return sub
+    return loader
+
+
+def test_full_daily_cycle(prices, tmp_project):
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10)
+    last_prices = prices.close.iloc[-1].to_dict()
+    broker = SimulatedBroker(cash=100_000, prices=last_prices)
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    today = prices.close.index[-1].date()
+
+    # Erster Tag: trainiert und kauft
+    out = run(broker, make_loader(prices), universe, today, settings)
+    assert out["retrained"] and out["rebalanced"]
+    assert len(broker.positions()) == 10
+    # 10 Aktien x max. 8 % = 80 % investiert, 20 % bleiben Bargeld
+    assert abs(broker.cash - 20_000) < 1
+
+    state = load_state()
+    assert state.last_train == today.isoformat()
+    assert (tmp_project / "reports" / "README.md").exists()
+    assert (tmp_project / "reports" / "equity_log.csv").exists()
+
+    # Am nächsten Tag: nichts fällig
+    out2 = run(broker, make_loader(prices), universe, date.fromordinal(today.toordinal() + 1), settings)
+    assert not out2["retrained"] and not out2["rebalanced"]
+
+    # Eine Woche später: Umschichtung, aber kein Training
+    out3 = run(broker, make_loader(prices), universe, date.fromordinal(today.toordinal() + 7), settings)
+    assert out3["rebalanced"] and not out3["retrained"]
+
+
+def test_market_closed_does_nothing(prices, tmp_project):
+    broker = SimulatedBroker(prices=prices.close.iloc[-1].to_dict(), is_open=False)
+    out = run(broker, make_loader(prices), ["S01"], date(2024, 1, 1))
+    assert out["status"] == "market_closed"
+
+
+def test_dry_run_sends_no_orders(prices, tmp_project):
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10)
+    broker = SimulatedBroker(cash=50_000, prices=prices.close.iloc[-1].to_dict())
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    out = run(broker, make_loader(prices), universe, prices.close.index[-1].date(), settings, dry_run=True)
+    assert out["orders"] and broker.positions() == {}
+    assert not (tmp_project / "state" / "state.json").exists()

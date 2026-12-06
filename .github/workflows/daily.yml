@@ -1,0 +1,73 @@
+# Täglicher Lauf des Bots an jedem Werktag.
+# 15:35 UTC ist vormittags in New York (10:35 Uhr im Winter, 11:35 Uhr im Sommer),
+# die Börse ist dann sicher geöffnet. An Feiertagen beendet sich der Bot selbst.
+name: Täglicher Lauf
+
+on:
+  schedule:
+    - cron: "35 15 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Probelauf (keine Orders senden)"
+        type: boolean
+        default: true
+      force_rebalance:
+        description: "Sofort umschichten"
+        type: boolean
+        default: false
+      force_retrain:
+        description: "Modell sofort neu trainieren"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trading-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Pakete installieren
+        run: pip install -r requirements.txt
+
+      - name: Bot starten
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          FORCE_REBALANCE: ${{ inputs.force_rebalance }}
+          FORCE_RETRAIN: ${{ inputs.force_retrain }}
+        run: |
+          ARGS=""
+          [ "$DRY_RUN" = "true" ] && ARGS="$ARGS --dry-run"
+          [ "$FORCE_REBALANCE" = "true" ] && ARGS="$ARGS --force-rebalance"
+          [ "$FORCE_RETRAIN" = "true" ] && ARGS="$ARGS --force-retrain"
+          python -m bot.run_daily $ARGS
+          cat reports/README.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Ergebnisse im Repository speichern
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data models state reports
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen."
+          else
+            git commit -m "Bot Lauf $(date -u +%F)"
+            git pull --rebase
+            git push
+          fi

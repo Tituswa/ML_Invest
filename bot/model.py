@@ -1,0 +1,94 @@
+"""
+Das eigentliche Machine Learning Modell.
+
+Wir verwenden LightGBM, ein "Gradient Boosting" Verfahren. Vereinfacht:
+Es baut viele kleine Entscheidungsbäume nacheinander. Jeder neue Baum
+versucht, die Fehler der bisherigen Bäume auszugleichen.
+
+Ein einzelner Baum könnte z.B. lernen:
+    "Wenn Momentum hoch UND Volatilität niedrig -> eher überdurchschnittlich"
+
+Eingabe:  die Merkmale aus features.py (Ränge 0 bis 1)
+Ausgabe:  eine Punktzahl je Aktie. Höher = das Modell erwartet eine bessere
+          Entwicklung als bei den anderen Aktien.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+from pathlib import Path
+
+import lightgbm as lgb
+import pandas as pd
+
+from . import config
+from .features import FEATURE_COLUMNS, build_features, build_target
+
+log = logging.getLogger(__name__)
+
+# Bewusst einfache und eher vorsichtige Einstellungen.
+# "min_data_in_leaf" hoch und "learning_rate" klein helfen gegen Overfitting
+# (= Auswendiglernen von Zufallsmustern).
+MODEL_PARAMS = dict(
+    objective="regression",
+    learning_rate=0.03,
+    num_leaves=15,
+    min_data_in_leaf=500,
+    bagging_fraction=0.8,   # jeder Baum sieht nur 80 % der Zeilen
+    bagging_freq=1,
+    feature_fraction=0.8,   # ... und nur 80 % der Merkmale
+    lambda_l2=1.0,
+    seed=42,
+    verbose=-1,
+)
+NUM_TREES = 300
+
+
+def make_training_data(close: pd.DataFrame, volume: pd.DataFrame, horizon: int) -> tuple[pd.DataFrame, pd.Series]:
+    """Merkmale (X) und Zielgröße (y) zusammenführen. Nur Zeilen, bei denen beides existiert."""
+    X = build_features(close, volume)
+    y = build_target(close, horizon)
+    data = X.join(y, how="inner").dropna()
+    return data[FEATURE_COLUMNS], data["target"]
+
+
+def train(X: pd.DataFrame, y: pd.Series) -> lgb.Booster:
+    """Trainiert ein neues Modell und gibt es zurück."""
+    if len(X) < 1000:
+        raise ValueError(f"Zu wenige Trainingsdaten ({len(X)} Zeilen).")
+    dataset = lgb.Dataset(X[FEATURE_COLUMNS], label=y)
+    return lgb.train(MODEL_PARAMS, dataset, num_boost_round=NUM_TREES)
+
+
+def predict(booster: lgb.Booster, X: pd.DataFrame) -> pd.Series:
+    """Punktzahl je Zeile von X (höher = besser)."""
+    scores = booster.predict(X[FEATURE_COLUMNS])
+    return pd.Series(scores, index=X.index, name="score")
+
+
+def feature_importance(booster: lgb.Booster) -> pd.Series:
+    """Wie stark hat das Modell welches Merkmal genutzt? (gut zum Verstehen)"""
+    gains = booster.feature_importance(importance_type="gain")
+    imp = pd.Series(gains, index=booster.feature_name()).sort_values(ascending=False)
+    return (imp / imp.sum()).round(3)
+
+
+def save(booster: lgb.Booster, info: dict, model_file: Path | None = None, info_file: Path | None = None) -> None:
+    model_file = model_file or config.MODEL_FILE
+    info_file = info_file or config.MODEL_INFO_FILE
+    model_file.parent.mkdir(parents=True, exist_ok=True)
+    booster.save_model(str(model_file))
+    info = {
+        "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "features": FEATURE_COLUMNS,
+        "feature_importance": feature_importance(booster).to_dict(),
+        **info,
+    }
+    info_file.write_text(json.dumps(info, indent=2, ensure_ascii=False))
+    log.info("Modell gespeichert: %s", model_file)
+
+
+def load(model_file: Path | None = None) -> lgb.Booster:
+    return lgb.Booster(model_file=str(model_file or config.MODEL_FILE))

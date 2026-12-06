@@ -1,2 +1,135 @@
-# ML_Invest
-This will be a machine learning project to invest at some point hopefully real money
+# ML Trading Bot (Lernprojekt)
+
+Ein Machine Learning Bot, der jeden Börsentag selbstständig Kursdaten lädt, ein Modell trainiert
+und damit ein **Alpaca Papierdepot** (Spielgeld) verwaltet. Alles läuft automatisch über GitHub Actions.
+
+> ⚠️ Das ist ein Lernprojekt und keine Anlageberatung. Der Bot handelt absichtlich nur im Papierdepot.
+> Ein gutes Ergebnis im Papierdepot oder Backtest ist kein Beweis, dass die Strategie mit echtem Geld funktioniert.
+
+## Was macht der Bot?
+
+```
+ jeden Börsentag (GitHub Actions)
+          │
+          ▼
+ 1. Kursdaten der S&P 500 Aktien von Alpaca laden
+          │
+          ▼
+ 2. Merkmale berechnen (Momentum, Volatilität, Trend, ...)
+          │
+          ▼
+ 3. Modell (LightGBM) bewertet jede Aktie        ◄── einmal im Monat neu trainiert
+          │
+          ▼
+ 4. Die 20 besten Aktien bilden das Zieldepot    ◄── einmal pro Woche umgeschichtet
+          │
+          ▼
+ 5. Kauf und Verkaufsorders an das Alpaca Papierdepot
+          │
+          ▼
+ 6. Bericht in reports/README.md speichern
+```
+
+**Die Idee dahinter:** Das Modell schaut sich für jede Aktie an, wie sie sich in den letzten Wochen und Monaten
+verhalten hat. Daraus lernt es aus der Vergangenheit, welche Muster eher zu einer besseren Entwicklung in den
+nächsten ca. 4 Wochen geführt haben, **im Vergleich zu den anderen Aktien**. Es versucht also nicht zu erraten,
+ob der ganze Markt steigt oder fällt, sondern nur, welche Aktien relativ besser laufen.
+
+## Einrichtung Schritt für Schritt
+
+### 1. Alpaca Papierkonto anlegen
+
+1. Auf [alpaca.markets](https://alpaca.markets) kostenlos registrieren.
+2. Im Dashboard oben links auf **Paper Trading** wechseln (das Papierkonto hat 100.000 $ Spielgeld).
+3. Rechts unter **API Keys** auf **Generate New Keys** klicken.
+4. Den **API Key ID** und den **Secret Key** kopieren. Der Secret Key wird nur einmal angezeigt!
+
+### 2. Schlüssel in GitHub hinterlegen
+
+Die Schlüssel gehören **niemals** direkt in den Code. Stattdessen:
+
+1. Im Repository auf **Settings** → **Secrets and variables** → **Actions** gehen.
+2. **New repository secret** anlegen: Name `ALPACA_API_KEY`, Wert = API Key ID.
+3. Noch einmal: Name `ALPACA_SECRET_KEY`, Wert = Secret Key.
+
+### 3. Probelauf starten
+
+1. Im Repository auf **Actions** → **Täglicher Lauf** → **Run workflow** klicken.
+2. Das Häkchen bei **Probelauf** ist schon gesetzt. Einfach starten.
+3. Nach ein paar Minuten auf den Lauf klicken: In der Zusammenfassung siehst du, welche Aktien der Bot
+   kaufen **würde**. Es werden dabei keine Orders gesendet.
+
+### 4. Bot scharf schalten
+
+Ab jetzt läuft der Bot automatisch an jedem Werktag um 15:35 UTC (vormittags in New York).
+Du kannst den ersten echten Lauf auch sofort starten: **Run workflow** mit **Probelauf** abgehakt.
+
+Den aktuellen Stand findest du immer in [`reports/README.md`](reports/README.md).
+Die Positionen siehst du auch direkt im Alpaca Dashboard.
+
+### 5. Backtest ansehen
+
+**Actions** → **Backtest** → **Run workflow**. Das dauert etwa 10 bis 30 Minuten. Danach steht das Ergebnis in
+[`reports/backtest.md`](reports/backtest.md).
+
+## Aufbau des Projekts
+
+| Datei | Aufgabe |
+| --- | --- |
+| `bot/config.py` | Alle Einstellungen (Anzahl Aktien, Rhythmus, ...). **Hier kannst du experimentieren.** |
+| `bot/universe.py` | Liste der S&P 500 Aktien |
+| `bot/data.py` | Kursdaten laden |
+| `bot/features.py` | Merkmale und Zielgröße berechnen |
+| `bot/model.py` | Modell trainieren, speichern, vorhersagen |
+| `bot/portfolio.py` | Zieldepot bestimmen und Orders planen |
+| `bot/broker.py` | Verbindung zum Alpaca Papierdepot |
+| `bot/run_daily.py` | Der tägliche Ablauf |
+| `bot/backtest.py` | Simulation mit historischen Daten |
+| `bot/report.py` | Berichte schreiben |
+| `tests/` | Automatische Tests mit künstlichen Kursdaten |
+| `.github/workflows/` | Zeitpläne für GitHub Actions |
+
+## Lokal ausprobieren (optional)
+
+Du brauchst Python 3.12 oder neuer.
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+python -m pytest -q
+```
+
+Backtest ohne Alpaca Schlüssel mit Yahoo Finance Daten:
+
+```bash
+python -m bot.backtest --provider yfinance --years 8
+```
+
+## Wichtige Begriffe
+
+* **Feature / Merkmal:** eine Kennzahl, aus der das Modell lernt, z.B. die Rendite der letzten 3 Monate.
+* **Target / Zielgröße:** das, was das Modell vorhersagen soll. Hier: der Rang der Rendite in den nächsten 20 Handelstagen.
+* **Overfitting:** Das Modell lernt Zufallsmuster auswendig. Sieht im Test super aus, funktioniert später nicht.
+* **Look ahead Bias:** Versehentlich Informationen aus der Zukunft benutzen. Der Test `test_no_lookahead` prüft das.
+* **Walk Forward:** Backtest, bei dem das Modell immer nur mit Daten trainiert wird, die zu dem Zeitpunkt bekannt waren.
+* **Survivorship Bias:** Es werden nur Firmen getestet, die heute noch existieren. Lässt Backtests zu gut aussehen.
+* **Benchmark:** Vergleichsmaßstab. Hier SPY (S&P 500 ETF) und „Alle gleich" (alle Aktien gleich gewichtet).
+
+## Ideen zum Weiterlernen
+
+1. In `bot/config.py` `top_n` auf 10 oder 40 ändern und den Backtest vergleichen.
+2. In `bot/features.py` ein neues Merkmal ergänzen (z.B. Rendite der letzten 10 Tage).
+3. Die Wichtigkeit der Merkmale in `models/model_info.json` ansehen: Was nutzt das Modell am meisten?
+4. Ein Diagramm aus `reports/equity_log.csv` bauen (Bot gegen SPY).
+5. Statt Gleichgewichtung die Gewichte nach Volatilität verteilen.
+
+## Gut zu wissen
+
+* Der Bot verkauft alles im Papierdepot, was nicht im Zieldepot ist. Kaufe dort also nicht zusätzlich von Hand.
+* GitHub pausiert Zeitpläne in Repositories, in denen 60 Tage lang nichts passiert. Da der Bot täglich speichert,
+  sollte das nicht passieren. Falls doch: unter **Actions** wieder aktivieren.
+* Falls das Speichern der Ergebnisse fehlschlägt: **Settings** → **Actions** → **General** →
+  **Workflow permissions** auf **Read and write permissions** stellen.
+* Je nach Alpaca Datenabo stehen nur Kurse der Börse IEX zur Verfügung. Der Bot weicht dann automatisch darauf aus.

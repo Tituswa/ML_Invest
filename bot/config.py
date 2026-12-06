@@ -1,0 +1,62 @@
+"""
+Zentrale Einstellungen des Bots.
+
+Alle "Stellschrauben" stehen hier an einem Ort. Wenn du etwas ausprobieren
+willst (zum Beispiel mehr oder weniger Aktien im Depot), musst du nur diese
+Datei ändern.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+# Wurzelordner des Projekts (der Ordner, in dem README.md liegt)
+ROOT = Path(__file__).resolve().parents[1]
+
+DATA_DIR = ROOT / "data"        # zwischengespeicherte Daten (z.B. Liste der S&P 500 Aktien)
+MODEL_DIR = ROOT / "models"     # das trainierte Modell
+STATE_DIR = ROOT / "state"      # "Gedächtnis" des Bots zwischen zwei Läufen
+REPORT_DIR = ROOT / "reports"   # Berichte und Verlauf des Depotwerts
+
+MODEL_FILE = MODEL_DIR / "model.txt"
+MODEL_INFO_FILE = MODEL_DIR / "model_info.json"
+STATE_FILE = STATE_DIR / "state.json"
+EQUITY_LOG_FILE = REPORT_DIR / "equity_log.csv"
+TRADE_LOG_FILE = REPORT_DIR / "trade_log.csv"
+REPORT_FILE = REPORT_DIR / "README.md"
+
+
+@dataclass(frozen=True)
+class Settings:
+    # Portfolio
+    top_n: int = 20             # so viele Aktien hält der Bot gleichzeitig
+    keep_rank: int = 40         # eine gehaltene Aktie bleibt, solange sie unter den besten 40 ist
+                                # (verhindert unnötiges Hin und Her, spart Kosten)
+    max_weight: float = 0.08    # höchstens 8 % des Depots in einer einzigen Aktie
+    cash_buffer: float = 0.02   # 2 % bleiben immer als Bargeld liegen
+    min_trade_usd: float = 25.0 # kleinere Anpassungen als 25 $ werden ignoriert
+    min_price: float = 5.0      # Aktien unter 5 $ werden nicht gekauft
+
+    # Modell
+    horizon_days: int = 20      # das Modell schätzt, welche Aktien in den nächsten
+                                # 20 Handelstagen (ca. 1 Monat) besser laufen
+    history_years: int = 6      # so viele Jahre Kurse werden zum Training geladen
+
+    # Zeitplan
+    rebalance_every_days: int = 7   # Depot wird höchstens einmal pro Woche umgeschichtet
+    retrain_every_days: int = 30    # Modell wird etwa einmal im Monat neu trainiert
+
+    # Backtest (Simulation mit historischen Daten)
+    cost_bps: float = 5.0           # angenommene Handelskosten: 5 Basispunkte = 0,05 % pro Umsatz
+    backtest_retrain_every: int = 63    # im Backtest alle 63 Handelstage (ca. 3 Monate) neu trainieren
+    backtest_rebalance_every: int = 5   # im Backtest jede Woche (5 Handelstage) umschichten
+    backtest_min_train_days: int = 504  # mindestens 2 Jahre Daten, bevor zum ersten Mal trainiert wird
+
+    # Daten
+    benchmark: str = "SPY"      # Vergleichsmaßstab: ETF auf den S&P 500
+    data_feed: str = os.getenv("ALPACA_DATA_FEED", "sip")  # "sip" (alle Börsen) oder "iex"
+
+
+SETTINGS = Settings()

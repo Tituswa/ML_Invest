@@ -1,0 +1,16 @@
+import numpy as np
+from dataclasses import replace
+
+from bot.backtest import run_backtest, write_report
+from bot.config import SETTINGS
+
+
+def test_backtest_runs(prices, tmp_project):
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300, backtest_retrain_every=126)
+    result = run_backtest(prices, settings)
+    m = result.metrics()
+    assert set(m.index) == {"ML Depot", "SPY", "Alle gleich"}
+    assert np.isfinite(m.values).all()
+    assert result.n_retrains >= 2
+    write_report(result, settings)
+    assert (tmp_project / "reports" / "backtest.md").exists()

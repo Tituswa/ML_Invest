@@ -1,0 +1,176 @@
+"""
+Der tägliche Lauf. Wird von GitHub Actions an jedem Börsentag gestartet.
+
+Ablauf:
+  1. Ist die Börse offen? Wenn nicht (Feiertag), passiert nichts.
+  2. Modell zu alt (oder noch keins da)? -> Kurse der letzten Jahre laden und neu trainieren.
+  3. Umschichtung fällig (einmal pro Woche)?
+       -> aktuelle Merkmale berechnen
+       -> Modell bewertet alle Aktien
+       -> Zieldepot bestimmen
+       -> Kauf und Verkaufsorders an das Alpaca Papierdepot schicken
+  4. Depotwert protokollieren und Bericht schreiben.
+
+Starten:
+  python -m bot.run_daily                    normaler Lauf
+  python -m bot.run_daily --dry-run          nur anzeigen, was passieren würde
+  python -m bot.run_daily --force-rebalance  sofort umschichten
+  python -m bot.run_daily --force-retrain    sofort neu trainieren
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+from datetime import date
+from typing import Callable
+
+import pandas as pd
+
+from . import model as ml
+from .broker import AlpacaPaperBroker
+from . import config
+from .config import SETTINGS, Settings
+from .data import PriceData, load_prices, today_ny
+from .features import build_features, latest_features
+from .portfolio import plan_orders, select_portfolio, target_weights
+from .report import append_trades, update_equity_log, write_status_report
+from .state import BotState, load_state, save_state
+from .universe import load_sp500_tickers
+
+log = logging.getLogger("bot")
+
+PriceLoader = Callable[[list[str], pd.Timestamp], PriceData]
+
+# Für die Merkmale braucht es gut ein Jahr Vorlauf (252 Handelstage).
+FEATURE_LOOKBACK_DAYS = 450
+
+
+def run(
+    broker,
+    price_loader: PriceLoader,
+    universe: list[str],
+    today: date,
+    settings: Settings = SETTINGS,
+    dry_run: bool = False,
+    force_rebalance: bool = False,
+    force_retrain: bool = False,
+) -> dict:
+    notes: list[str] = []
+    state = load_state()
+    bench = settings.benchmark
+
+    # 1. Börse offen?
+    if not broker.market_is_open():
+        if not dry_run:
+            log.info("Börse ist geschlossen. Nichts zu tun.")
+            return {"status": "market_closed"}
+        notes.append("Probelauf bei geschlossener Börse.")
+
+    account = broker.account()
+    tradable = broker.tradable_symbols()
+    symbols = sorted(set(universe) & tradable)
+    log.info("Universum: %d Aktien (%d im Index, davon handelbar: %d)", len(symbols), len(universe), len(symbols))
+
+    need_retrain = force_retrain or not config.MODEL_FILE.exists() or \
+        BotState.days_since(state.last_train, today) >= settings.retrain_every_days
+    need_rebalance = force_rebalance or need_retrain or \
+        BotState.days_since(state.last_rebalance, today) >= settings.rebalance_every_days
+
+    prices: PriceData | None = None
+    ts_today = pd.Timestamp(today)
+
+    # 2. Training
+    if need_retrain:
+        log.info("Trainiere Modell neu ...")
+        prices = price_loader(symbols + [bench], ts_today - pd.DateOffset(years=settings.history_years))
+        stocks = prices.subset(symbols)
+        X, y = ml.make_training_data(stocks.close, stocks.volume, settings.horizon_days)
+        booster = ml.train(X, y)
+        dates = X.index.get_level_values("date")
+        ml.save(booster, {"rows": int(len(X)), "data_from": str(dates.min().date()), "data_to": str(dates.max().date()),
+                          "n_symbols": int(stocks.close.shape[1])})
+        state.last_train = today.isoformat()
+        notes.append(f"Modell neu trainiert mit {len(X):,} Zeilen.")
+
+    # 3. Umschichten
+    results: list[dict] = []
+    top_scores = None
+    if need_rebalance:
+        if prices is None:
+            prices = price_loader(symbols + [bench], ts_today - pd.Timedelta(days=FEATURE_LOOKBACK_DAYS))
+        stocks = prices.subset(symbols)
+        booster = ml.load()
+
+        X_latest = latest_features(build_features(stocks.close, stocks.volume))
+        last_close = stocks.close.ffill().iloc[-1]
+        X_latest = X_latest[last_close.reindex(X_latest.index) >= settings.min_price]
+        scores = ml.predict(booster, X_latest).sort_values(ascending=False)
+        top_scores = scores
+
+        positions = broker.positions()
+        chosen = select_portfolio(scores, positions.keys(), settings.top_n, settings.keep_rank)
+        weights = target_weights(chosen, settings.max_weight, settings.cash_buffer)
+        orders = plan_orders(weights, positions, account.equity, settings.min_trade_usd)
+
+        log.info("Zieldepot: %s", ", ".join(chosen))
+        for order in orders:
+            log.info("  %s", order)
+
+        if dry_run:
+            results = [{"symbol": o.symbol, "side": o.side, "notional": o.notional,
+                        "close_all": o.close_all, "status": "probelauf", "detail": ""} for o in orders]
+            notes.append("Probelauf: es wurden KEINE Orders gesendet.")
+        else:
+            results = broker.execute(orders)
+            state.last_rebalance = today.isoformat()
+        notes.append(f"Umschichtung: {len(orders)} Orders, Zieldepot mit {len(chosen)} Aktien.")
+    else:
+        notes.append("Keine Umschichtung fällig (wöchentlicher Rhythmus).")
+
+    # 4. Protokoll und Bericht
+    if prices is None or bench not in prices.close.columns:
+        prices_bench = price_loader([bench], ts_today - pd.Timedelta(days=10))
+    else:
+        prices_bench = prices
+    bench_series = prices_bench.close[bench].dropna()
+    last_day = str(bench_series.index[-1].date())
+    bench_close = float(bench_series.iloc[-1])
+
+    account = broker.account()
+    if state.start_equity is None:
+        state.start_date, state.start_equity, state.start_benchmark = last_day, account.equity, bench_close
+
+    if not dry_run:
+        update_equity_log(last_day, account.last_equity, bench_close)
+        append_trades(today.isoformat(), results)
+        save_state(state)
+
+    write_status_report(state, account.equity, account.cash, broker.positions(), bench_close,
+                        results, notes, top_scores)
+    log.info("Fertig. Depotwert: %.2f $", account.equity)
+    return {"status": "ok", "retrained": need_retrain, "rebalanced": need_rebalance,
+            "orders": results, "equity": account.equity}
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Täglicher Lauf des ML Trading Bots")
+    parser.add_argument("--dry-run", action="store_true", help="Keine Orders senden, nichts speichern")
+    parser.add_argument("--force-rebalance", action="store_true")
+    parser.add_argument("--force-retrain", action="store_true")
+    parser.add_argument("--provider", default="alpaca", choices=["alpaca", "yfinance"], help="Datenquelle")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    broker = AlpacaPaperBroker()
+
+    def loader(symbols: list[str], start: pd.Timestamp) -> PriceData:
+        return load_prices(symbols, start=start, provider=args.provider)
+
+    run(broker, loader, load_sp500_tickers(), today_ny().date(),
+        dry_run=args.dry_run, force_rebalance=args.force_rebalance, force_retrain=args.force_retrain)
+
+
+if __name__ == "__main__":
+    main()
