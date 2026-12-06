@@ -74,7 +74,10 @@ def run(
     symbols = sorted(set(universe) & tradable)
     log.info("Universum: %d Aktien (%d im Index, davon handelbar: %d)", len(symbols), len(universe), len(symbols))
 
-    need_retrain = force_retrain or not config.MODEL_FILE.exists() or \
+    target_changed = config.MODEL_FILE.exists() and ml.saved_target() != settings.target
+    if target_changed:
+        notes.append(f"Lernziel geändert auf '{settings.target}', Modell wird neu trainiert.")
+    need_retrain = force_retrain or not config.MODEL_FILE.exists() or target_changed or \
         BotState.days_since(state.last_train, today) >= settings.retrain_every_days
     need_rebalance = force_rebalance or need_retrain or \
         BotState.days_since(state.last_rebalance, today) >= settings.rebalance_every_days
@@ -87,10 +90,10 @@ def run(
         log.info("Trainiere Modell neu ...")
         prices = price_loader(symbols + [bench], ts_today - pd.DateOffset(years=settings.history_years))
         stocks = prices.subset(symbols)
-        X, y = ml.make_training_data(stocks.close, stocks.volume, settings.horizon_days)
+        X, y = ml.make_training_data(stocks.close, stocks.volume, settings.horizon_days, settings.target)
         booster = ml.train(X, y)
         dates = X.index.get_level_values("date")
-        ml.save(booster, {"rows": int(len(X)), "data_from": str(dates.min().date()), "data_to": str(dates.max().date()),
+        ml.save(booster, {"rows": int(len(X)), "target": settings.target, "data_from": str(dates.min().date()), "data_to": str(dates.max().date()),
                           "n_symbols": int(stocks.close.shape[1])})
         state.last_train = today.isoformat()
         notes.append(f"Modell neu trainiert mit {len(X):,} Zeilen.")

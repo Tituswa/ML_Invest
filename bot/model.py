@@ -46,10 +46,12 @@ MODEL_PARAMS = dict(
 NUM_TREES = 300
 
 
-def make_training_data(close: pd.DataFrame, volume: pd.DataFrame, horizon: int) -> tuple[pd.DataFrame, pd.Series]:
+def make_training_data(
+    close: pd.DataFrame, volume: pd.DataFrame, horizon: int, target: str = "return"
+) -> tuple[pd.DataFrame, pd.Series]:
     """Merkmale (X) und Zielgröße (y) zusammenführen. Nur Zeilen, bei denen beides existiert."""
     X = build_features(close, volume)
-    y = build_target(close, horizon)
+    y = build_target(close, horizon, target)
     data = X.join(y, how="inner").dropna()
     return data[FEATURE_COLUMNS], data["target"]
 
@@ -88,6 +90,13 @@ def save(booster: lgb.Booster, info: dict, model_file: Path | None = None, info_
     }
     info_file.write_text(json.dumps(info, indent=2, ensure_ascii=False))
     log.info("Modell gespeichert: %s", model_file)
+
+
+def saved_target() -> str | None:
+    """Mit welcher Zielgröße wurde das gespeicherte Modell trainiert? (None = unbekannt)"""
+    if not config.MODEL_INFO_FILE.exists():
+        return None
+    return json.loads(config.MODEL_INFO_FILE.read_text()).get("target", "return")
 
 
 def load(model_file: Path | None = None) -> lgb.Booster:

@@ -77,3 +77,18 @@ def test_daily_run_respects_sector_cap(prices, tmp_project):
     assert len(held) == 10
     assert pd.Series([sectors[s] for s in held]).value_counts().max() <= 3
     assert "Branche" in (tmp_project / "reports" / "README.md").read_text()
+
+
+def test_target_change_forces_retrain(prices, tmp_project):
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10, target="return")
+    broker = SimulatedBroker(cash=100_000, prices=prices.close.iloc[-1].to_dict())
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    today = prices.close.index[-1].date()
+    run(broker, make_loader(prices), universe, today, settings)
+    from bot import model as ml
+    assert ml.saved_target() == "return"
+
+    # Am nächsten Tag mit neuem Lernziel: sofort neu trainieren
+    new = replace(settings, target="risk_adjusted")
+    out = run(broker, make_loader(prices), universe, date.fromordinal(today.toordinal() + 1), new)
+    assert out["retrained"] and ml.saved_target() == "risk_adjusted"

@@ -99,6 +99,7 @@ def write_status_report(
         imp = pd.Series(info.get("feature_importance", {})).head(5)
         imp_text = ", ".join(f"{k} ({v:.0%})" for k, v in imp.items())
         model_text = (f"* Trainiert am: {info.get('trained_at')}\n"
+                      f"* Lernziel: {info.get('target', 'return')}\n"
                       f"* Trainingszeilen: {info.get('rows', 'k.A.'):,}\n"
                       f"* Wichtigste Merkmale: {imp_text}")
 

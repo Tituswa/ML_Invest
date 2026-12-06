@@ -11,7 +11,7 @@ def test_backtest_runs(prices, tmp_project):
     settings = replace(SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300, backtest_retrain_every=126)
     result = run_backtest(prices, settings)
     m = result.metrics()
-    assert set(m.index) == {"ML Depot", "SPY", "Alle gleich"}
+    assert set(m.index) == {"ML Depot", "SPY", "Alle gleich", "Alle gleich, nur ruhigere 80%"}
     assert np.isfinite(m.values).all()
     assert result.n_retrains >= 2
     write_report(result, settings)
@@ -32,14 +32,17 @@ def test_all_variants_in_one_run(prices, tmp_project):
     sectors = {s: f"Branche{i % 4}" for i, s in enumerate(prices.close.columns)}
     variants = default_variants(settings)
     result = run_backtest(prices, settings, sectors=sectors, variants=variants)
-    assert set(variants) | {"SPY", "Alle gleich"} == set(result.returns.columns)
+    assert set(variants) | {"SPY", "Alle gleich", "Alle gleich, nur ruhigere 80%"} == set(result.returns.columns)
+    # Zwei Lernziele -> zwei Modelle, IC für beide gemessen
+    assert set(result.ic["target"]) == {"return", "risk_adjusted"}
+    assert result.ic["IC"].between(-1, 1).all()
     # Wöchentlich umschichten erzeugt mehr Umschichtungen, aber jede einzeln mit ähnlichem Umsatz
     assert all(np.isfinite(v) for v in result.turnover.values())
     write_report(result, settings)
     report = (tmp_project / "reports" / "backtest.md").read_text()
-    assert "Umsatz p.a." in report and "5 Neu (alles zusammen)" in report
+    assert "Umsatz p.a." in report and "6 Neues Ziel, alle Grenzen" in report and "Ø IC" in report
 
     # Eine Variante im Mehrfachlauf muss genau dasselbe ergeben wie allein gerechnet
-    name = "4 + Vola Grenze"
+    name = "5 Neues Ziel + Vola Grenze"
     alone = run_backtest(prices, settings, sectors=sectors, variants={name: variants[name]})
     pd.testing.assert_series_equal(alone.returns[name], result.returns[name])

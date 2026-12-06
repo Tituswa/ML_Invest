@@ -1,5 +1,7 @@
 import numpy as np
 
+import pytest
+
 from bot.features import FEATURE_COLUMNS, build_features, build_target, latest_features
 
 
@@ -31,3 +33,28 @@ def test_latest_features(prices):
     X = build_features(prices.close, prices.volume)
     latest = latest_features(X)
     assert len(latest) == prices.close.shape[1]
+
+
+def test_risk_adjusted_target_prefers_calm_stocks():
+    """Gleiche Rendite, aber unterschiedliche Schwankung: die ruhige Aktie bekommt den höheren Rang."""
+    import pandas as pd
+    rng = np.random.default_rng(1)
+    n = 120
+    calm = 100 * np.exp(np.cumsum(rng.normal(0, 0.005, n)))
+    wild = 100 * np.exp(np.cumsum(rng.normal(0, 0.04, n)))
+    close = pd.DataFrame({"CALM": calm, "WILD": wild, "MID": calm * 0.5},
+                         index=pd.bdate_range("2024-01-01", periods=n))
+    # Ab Tag 80 steigen CALM und WILD in den nächsten 20 Tagen jeweils genau um 10 %
+    for col in ["CALM", "WILD"]:
+        close.loc[close.index[100], col] = close.loc[close.index[80], col] * 1.10
+    close.loc[close.index[100], "MID"] = close.loc[close.index[80], "MID"]  # MID bleibt flach
+    day = close.index[80]
+    y_ret = build_target(close, 20, "return").xs(day, level="date")
+    y_adj = build_target(close, 20, "risk_adjusted").xs(day, level="date")
+    assert y_ret["CALM"] == y_ret["WILD"]           # reine Rendite: gleich gut
+    assert y_adj["CALM"] > y_adj["WILD"]            # je Risiko: ruhige Aktie vorne
+
+
+def test_unknown_target_raises(prices):
+    with pytest.raises(ValueError):
+        build_target(prices.close, 20, "magic")

@@ -37,6 +37,11 @@ verhalten hat. Daraus lernt es aus der Vergangenheit, welche Muster eher zu eine
 nächsten ca. 4 Wochen geführt haben, **im Vergleich zu den anderen Aktien**. Es versucht also nicht zu erraten,
 ob der ganze Markt steigt oder fällt, sondern nur, welche Aktien relativ besser laufen.
 
+**Lernziel:** In `bot/config.py` legt `target` fest, was „besser laufen“ heißt. Mit `"return"` zählt nur die
+Rendite. Mit `"risk_adjusted"` zählt die Rendite im Verhältnis zur Schwankung. Der erste Backtest hat gezeigt,
+dass das Modell mit reiner Rendite vor allem lernt, riskante Aktien zu kaufen. Der Backtest vergleicht beide Ziele
+und misst mit dem *IC*, ob das Modell überhaupt Vorhersagekraft hat.
+
 ## Einrichtung Schritt für Schritt
 
 ### 1. Alpaca Papierkonto anlegen

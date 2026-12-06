@@ -47,6 +47,9 @@ class Settings:
     horizon_days: int = 20      # das Modell schätzt, welche Aktien in den nächsten
                                 # 20 Handelstagen (ca. 1 Monat) besser laufen
     history_years: int = 6      # so viele Jahre Kurse werden zum Training geladen
+    target: str = "return"      # was das Modell lernt: "return" (reine Rendite) oder
+                                # "risk_adjusted" (Rendite im Verhältnis zur Schwankung).
+                                # Der Backtest vergleicht immer beide, egal was hier steht.
 
     # Zeitplan
     rebalance_every_days: int = 14  # Depot wird alle 2 Wochen umgeschichtet

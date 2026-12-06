@@ -96,16 +96,36 @@ def build_features(close: pd.DataFrame, volume: pd.DataFrame) -> pd.DataFrame:
     return features[FEATURE_COLUMNS].sort_index()
 
 
-def build_target(close: pd.DataFrame, horizon: int) -> pd.Series:
+TARGET_KINDS = {
+    "return": "Rendite",
+    "risk_adjusted": "Rendite je Risiko",
+}
+
+
+def build_target(close: pd.DataFrame, horizon: int, kind: str = "return") -> pd.Series:
     """
     Zielgröße: Wie gut lief die Aktie in den NÄCHSTEN `horizon` Handelstagen
     im Vergleich zu allen anderen? (Rang 0 bis 1)
 
     Das ist genau das, was das Modell vorhersagen soll. Für die letzten
     `horizon` Tage gibt es noch keine Zielgröße, weil die Zukunft fehlt.
+
+    kind="return":         reine Rendite. Problem: Stark schwankende Aktien
+                           landen öfter ganz oben (und ganz unten). Das Modell
+                           lernt dann vor allem "nimm riskante Aktien".
+    kind="risk_adjusted":  Rendite geteilt durch die bisherige Schwankung
+                           (letzte 63 Handelstage). Eine Aktie mit +10 % bei
+                           ruhigem Verlauf zählt mehr als +10 % bei wildem
+                           Auf und Ab. So lohnt sich "einfach riskant kaufen"
+                           für das Modell nicht mehr.
     """
+    if kind not in TARGET_KINDS:
+        raise ValueError(f"Unbekannte Zielgröße: {kind}")
     future_return = close.shift(-horizon) / close - 1
-    ranked = future_return.rank(axis=1, pct=True)
+    if kind == "risk_adjusted":
+        past_vol = close.pct_change(fill_method=None).rolling(63).std()
+        future_return = future_return / past_vol.replace(0, np.nan)
+    ranked = future_return.replace([np.inf, -np.inf], np.nan).rank(axis=1, pct=True)
     return _to_long(ranked, "target")
 
 

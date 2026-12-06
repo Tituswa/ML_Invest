@@ -9,9 +9,10 @@ tun so, als wäre das jeweils "heute":
   * Alle 2 Wochen wird das Depot nach der Rangliste des Modells umgeschichtet.
   * Für jeden Umschichtungsumsatz werden Handelskosten abgezogen.
 
-Es werden mehrere Varianten gleichzeitig gerechnet (alter Rhythmus, ohne
-Grenzen, nur Branchengrenze, nur Vola Grenze, alles zusammen). So siehst du
-in einem Lauf, welche Regel was bewirkt.
+Es werden mehrere Varianten gleichzeitig gerechnet: altes und neues Lernziel,
+jeweils mit und ohne Grenzen (siehe default_variants). So siehst du in einem
+Lauf, welche Änderung was bewirkt. Außerdem wird die Vorhersagequalität (IC)
+des Modells gemessen.
 
 Verglichen wird außerdem mit:
   * SPY (S&P 500 ETF kaufen und liegen lassen)
@@ -40,7 +41,7 @@ from . import model as ml
 from . import config
 from .config import SETTINGS, Settings
 from .data import PriceData, load_prices, today_ny
-from .features import FEATURE_COLUMNS, build_features, build_target
+from .features import FEATURE_COLUMNS, TARGET_KINDS, build_features, build_target
 from .portfolio import filter_candidates, select_portfolio, target_weights
 from .report import markdown_table
 
@@ -54,6 +55,7 @@ class BacktestResult:
     turnover: dict[str, float]     # durchschnittlicher Umsatz (Käufe + Verkäufe) pro Umschichtung je Variante
     n_retrains: int
     variants: dict[str, Settings]  # Einstellungen je Variante
+    ic: pd.DataFrame | None = None  # Vorhersagequalität je Messtag und Lernziel
 
     @property
     def equity(self) -> pd.DataFrame:
@@ -83,18 +85,22 @@ def performance_metrics(daily: pd.Series) -> dict[str, float]:
 
 def default_variants(settings: Settings = SETTINGS) -> dict[str, Settings]:
     """
-    Die Varianten, die der Backtest gleichzeitig vergleicht.
+    Die Varianten, die der Backtest gleichzeitig vergleicht (alle mit dem
+    Rhythmus aus `settings`).
 
-    Variante 2 ist die Basis für den Vergleich der Grenzen: Sie unterscheidet
-    sich von 3, 4 und 5 jeweils nur in den Grenzen, nicht im Rhythmus.
+    Variante 1 und 2 nutzen das alte Lernziel (reine Rendite), 3 bis 6 das neue
+    (Rendite je Risiko). Die Wirkung einer einzelnen Grenze siehst du im
+    Vergleich mit Variante 3, weil sich dort nur die Grenze unterscheidet.
     """
-    base = replace(settings, max_per_sector=None, vol_exclude_top=None)
+    no_limits = replace(settings, max_per_sector=None, vol_exclude_top=None)
+    old, new = "return", "risk_adjusted"
     return {
-        "1 Alt (wöchentlich, ohne Grenzen)": replace(base, backtest_rebalance_every=5),
-        "2 Alle 2 Wochen, ohne Grenzen": base,
-        "3 + Branchengrenze": replace(base, max_per_sector=settings.max_per_sector),
-        "4 + Vola Grenze": replace(base, vol_exclude_top=settings.vol_exclude_top),
-        "5 Neu (alles zusammen)": settings,
+        "1 Altes Ziel, ohne Grenzen": replace(no_limits, target=old),
+        "2 Altes Ziel, alle Grenzen": replace(settings, target=old),
+        "3 Neues Ziel, ohne Grenzen": replace(no_limits, target=new),
+        "4 Neues Ziel + Branchengrenze": replace(no_limits, target=new, max_per_sector=settings.max_per_sector),
+        "5 Neues Ziel + Vola Grenze": replace(no_limits, target=new, vol_exclude_top=settings.vol_exclude_top),
+        "6 Neues Ziel, alle Grenzen": replace(settings, target=new),
     }
 
 
@@ -107,6 +113,14 @@ class _Book:
     turnovers: list = field(default_factory=list)
 
 
+def _rank_corr(a: pd.Series, b: pd.Series) -> float:
+    """Rangkorrelation (Spearman): 1 = gleiche Reihenfolge, 0 = kein Zusammenhang."""
+    both = pd.concat([a, b], axis=1).dropna()
+    if len(both) < 30:
+        return np.nan
+    return float(both.iloc[:, 0].rank().corr(both.iloc[:, 1].rank()))
+
+
 def run_backtest(
     prices: PriceData,
     settings: Settings = SETTINGS,
@@ -117,56 +131,84 @@ def run_backtest(
     Rechnet eine oder mehrere Varianten gleichzeitig.
 
     Ohne `variants` wird nur `settings` unter dem Namen "ML Depot" gerechnet.
-    Modell, Training und Horizont kommen immer aus `settings`, nur die
-    Portfolioregeln (Rhythmus, Grenzen, ...) unterscheiden sich je Variante.
-    Dadurch muss das Modell nur einmal trainiert werden.
+    Für jedes Lernziel (`target`) wird ein eigenes Modell trainiert, alle
+    Varianten mit demselben Lernziel teilen sich dieses Modell. Horizont und
+    Trainingsrhythmus kommen immer aus `settings`.
+
+    Zusätzlich wird die Vorhersagequalität (IC) gemessen: Wie gut passt die
+    Rangliste des Modells zur tatsächlichen Rendite der folgenden Wochen?
     """
     variants = variants or {"ML Depot": settings}
     bench = settings.benchmark
+    horizon = settings.horizon_days
     close = prices.close.drop(columns=[bench], errors="ignore")
     volume = prices.volume.drop(columns=[bench], errors="ignore")
 
     X = build_features(close, volume)
-    data = X.join(build_target(close, settings.horizon_days), how="left")
+    targets = sorted({v.target for v in variants.values()})
+    data = {t: X.join(build_target(close, horizon, t), how="left") for t in targets}
     dates = X.index.get_level_values("date").unique().sort_values()
     daily_ret = close.pct_change(fill_method=None)
+    future_ret = close.shift(-horizon) / close - 1   # nur für die IC Messung, nie fürs Training
 
     start = settings.backtest_min_train_days
-    if len(dates) < start + settings.horizon_days + 20:
+    if len(dates) < start + horizon + 20:
         raise ValueError(
             f"Zu wenig Historie für den Backtest: {len(dates)} Tage mit Merkmalen, "
-            f"benötigt mindestens {start + settings.horizon_days + 20}."
+            f"benötigt mindestens {start + horizon + 20}."
         )
 
-    date_level = data.index.get_level_values("date")
+    date_level = X.index.get_level_values("date")
     books = {name: _Book(v) for name, v in variants.items()}
-    booster = None
+    boosters: dict = {}
     n_retrains = 0
+    ic_rows = []
+    vol_cut = settings.vol_exclude_top
 
     for i in range(start, len(dates) - 1):
         today, tomorrow = dates[i], dates[i + 1]
         step = i - start
 
-        # 1. Modell (neu) trainieren, nur mit Zielwerten, die heute schon bekannt sind
-        if booster is None or step % settings.backtest_retrain_every == 0:
-            cutoff = dates[i - settings.horizon_days]
-            train_rows = data[date_level <= cutoff].dropna(subset=["target"])
-            booster = ml.train(train_rows[FEATURE_COLUMNS], train_rows["target"])
+        # 1. Modelle (neu) trainieren, nur mit Zielwerten, die heute schon bekannt sind
+        if not boosters or step % settings.backtest_retrain_every == 0:
+            cutoff = dates[i - horizon]
+            for t in targets:
+                train_rows = data[t][date_level <= cutoff].dropna(subset=["target"])
+                boosters[t] = ml.train(train_rows[FEATURE_COLUMNS], train_rows["target"])
             n_retrains += 1
             log.info("Backtest: Training %d am %s", n_retrains, today.date())
 
         X_today = None
+        scores: dict[str, pd.Series] = {}
+
+        def today_scores(t: str) -> pd.Series:
+            nonlocal X_today
+            if X_today is None:
+                X_today = X.xs(today, level="date")
+            if t not in scores:
+                scores[t] = ml.predict(boosters[t], X_today)
+            return scores[t]
+
+        # 2. Vorhersagequalität messen (alle 10 Handelstage, solange die Zukunft bekannt ist)
+        if step % 10 == 0 and i + horizon < len(dates):
+            for t in targets:
+                sc = today_scores(t)
+                fut = future_ret.loc[today].reindex(sc.index)
+                row = {"date": today, "target": t, "IC": _rank_corr(sc, fut)}
+                if vol_cut:
+                    calm = X_today["vol_63"] <= 1 - vol_cut
+                    row["IC ruhigere Aktien"] = _rank_corr(sc[calm], fut[calm])
+                ic_rows.append(row)
+
         r = daily_ret.loc[tomorrow]
         for book in books.values():
             s = book.settings
-            # 2. Umschichten, wenn diese Variante an der Reihe ist
+            # 3. Umschichten, wenn diese Variante an der Reihe ist
             cost = 0.0
             if step % s.backtest_rebalance_every == 0:
-                if X_today is None:  # nur einmal pro Tag berechnen, gilt für alle Varianten
-                    X_today = X.xs(today, level="date")
-                    scores_all = ml.predict(booster, X_today)
+                sc = today_scores(s.target)
                 candidates = filter_candidates(X_today, close.loc[today], s.min_price, s.vol_exclude_top)
-                chosen = select_portfolio(scores_all.loc[candidates.index], book.weights[book.weights > 0].index,
+                chosen = select_portfolio(sc.loc[candidates.index], book.weights[book.weights > 0].index,
                                           s.top_n, s.keep_rank, sectors=sectors, max_per_sector=s.max_per_sector)
                 new_weights = pd.Series(target_weights(chosen, s.max_weight, s.cash_buffer))
                 turnover = new_weights.sub(book.weights, fill_value=0).abs().sum()
@@ -174,7 +216,7 @@ def run_backtest(
                 cost = turnover * s.cost_bps / 10_000
                 book.weights = new_weights
 
-            # 3. Einen Tag Rendite verbuchen (Bargeld bringt 0 %)
+            # 4. Einen Tag Rendite verbuchen (Bargeld bringt 0 %)
             w = book.weights
             rr = r.reindex(w.index).fillna(0.0)
             book.returns.append((tomorrow, float((w * rr).sum()) - cost))
@@ -185,8 +227,15 @@ def run_backtest(
     if bench in prices.close.columns:
         result["SPY"] = prices.close[bench].pct_change(fill_method=None).reindex(result.index)
     result["Alle gleich"] = daily_ret.mean(axis=1).reindex(result.index)
+    if vol_cut:
+        # Fairer Vergleich für Varianten mit Vola Grenze: gleiche Auswahl, aber ohne Modell
+        calm = (X["vol_63"].unstack("symbol") <= 1 - vol_cut)
+        calm_yesterday = calm.shift(1).reindex(daily_ret.index).fillna(False).astype(bool)
+        label = f"Alle gleich, nur ruhigere {1 - vol_cut:.0%}"
+        result[label] = daily_ret.where(calm_yesterday).mean(axis=1).reindex(result.index)
     turnover = {name: float(np.mean(b.turnovers)) if b.turnovers else 0.0 for name, b in books.items()}
-    return BacktestResult(result.fillna(0.0), turnover, n_retrains, variants)
+    ic = pd.DataFrame(ic_rows) if ic_rows else None
+    return BacktestResult(result.fillna(0.0), turnover, n_retrains, variants, ic)
 
 
 def write_report(result: BacktestResult, settings: Settings = SETTINGS) -> None:
@@ -207,18 +256,35 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS) -> None:
     fmt["Umsatz p.a."] = [f"{yearly_turnover[n]:.0%}" if n in yearly_turnover else "" for n in fmt.index]
 
     variant_lines = "\n".join(
-        f"* **{name}**: Umschichtung alle {v.backtest_rebalance_every} Handelstage, "
+        f"* **{name}**: Lernziel: {TARGET_KINDS[v.target]}, "
+        f"Umschichtung alle {v.backtest_rebalance_every} Handelstage, "
         f"Branchengrenze: {v.max_per_sector or 'keine'}, "
         f"Vola Grenze: {f'oberste {v.vol_exclude_top:.0%} ausgeschlossen' if v.vol_exclude_top else 'keine'}"
         for name, v in result.variants.items()
     )
+
+    ic_text = "_Keine Messung._"
+    if result.ic is not None and len(result.ic):
+        cols = [c for c in ["IC", "IC ruhigere Aktien"] if c in result.ic.columns]
+        rows = {}
+        for t, grp in result.ic.groupby("target"):
+            row = {}
+            for c in cols:
+                vals = grp[c].dropna()
+                row[f"Ø {c}"] = f"{vals.mean():+.3f}"
+                row[f"{c} > 0"] = f"{(vals > 0).mean():.0%}"
+            row["Messungen"] = len(grp)
+            rows[TARGET_KINDS[t]] = row
+        ic_df = pd.DataFrame(rows).T
+        ic_df.index.name = "Lernziel"
+        ic_text = markdown_table(ic_df)
 
     start, end = result.returns.index[0].date(), result.returns.index[-1].date()
     text = f"""# Backtest Ergebnis
 
 Zeitraum: {start} bis {end}  
 Aktien im Depot: {settings.top_n}, neues Training alle {settings.backtest_retrain_every} Handelstage
-({result.n_retrains} Trainings insgesamt, für alle Varianten dasselbe Modell)  
+({result.n_retrains} Trainingstermine, je Lernziel ein Modell, das sich alle Varianten mit diesem Ziel teilen)  
 Angenommene Kosten: {settings.cost_bps} Basispunkte je Umsatz
 
 {markdown_table(fmt)}
@@ -226,8 +292,21 @@ Angenommene Kosten: {settings.cost_bps} Basispunkte je Umsatz
 **Varianten:**
 {variant_lines}
 
+## Vorhersagequalität des Modells (IC)
+
+{ic_text}
+
+Der *IC* (Information Coefficient) misst alle 10 Handelstage, wie gut die Rangliste des Modells zur
+tatsächlichen Rendite der folgenden {settings.horizon_days} Handelstage passt. Er hängt nicht von den Portfolioregeln ab.
+* +1 = perfekte Vorhersage, 0 = reiner Zufall, negativ = eher falsch herum.
+* Als grobe Faustregel gilt ein durchschnittlicher IC ab etwa +0,03 bis +0,05 bereits als brauchbar,
+  wenn er über viele Messungen stabil positiv ist.
+* *IC ruhigere Aktien* misst dasselbe nur unter den Aktien, die nach der Vola Grenze übrig bleiben.
+  Hier zeigt sich, ob das Modell auch ohne die riskantesten Aktien etwas erkennt.
+
 **So liest du das:**
 * *Alle gleich* ist der wichtigste Vergleich. Liegt das ML Depot nicht klar darüber, bringt das Modell keinen echten Mehrwert.
+* *Alle gleich, nur ruhigere ...* ist der faire Vergleich für Varianten mit Vola Grenze: gleiche Auswahl an Aktien, nur ohne Modell.
 * *Sharpe Ratio* = Rendite im Verhältnis zur Schwankung. Höher ist besser. Das ist die fairste Zahl, um
   Varianten mit unterschiedlichem Risiko zu vergleichen.
 * *Max. Verlust* = größter Rückgang vom Höchststand. So viel hättest du zwischenzeitlich aushalten müssen.
