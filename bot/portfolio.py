@@ -29,7 +29,14 @@ class PlannedOrder:
         return f"{verb}        {self.symbol:<6} für {self.notional:,.2f} $"
 
 
-def select_portfolio(scores: pd.Series, current: Iterable[str], top_n: int, keep_rank: int) -> list[str]:
+def select_portfolio(
+    scores: pd.Series,
+    current: Iterable[str],
+    top_n: int,
+    keep_rank: int,
+    sectors: dict[str, str] | None = None,
+    max_per_sector: int | None = None,
+) -> list[str]:
     """
     Wählt die Aktien für das Zieldepot.
 
@@ -38,16 +45,37 @@ def select_portfolio(scores: pd.Series, current: Iterable[str], top_n: int, keep
         `keep_rank` sind. Das vermeidet ständiges Kaufen und Verkaufen wegen
         kleiner Änderungen in der Rangliste.
       * Die freien Plätze werden mit den bestbewerteten neuen Aktien gefüllt.
+
+    Branchengrenze (gegen Klumpenrisiko):
+      * Aus einer Branche kommen höchstens `max_per_sector` Aktien ins Depot.
+        Ist eine Branche voll, wird die nächstbeste Aktie aus einer anderen
+        Branche genommen, auch wenn ihre Punktzahl etwas niedriger ist.
+      * Aktien ohne bekannte Branche zählen nicht gegen die Grenze.
     """
     ranked = scores.sort_values(ascending=False).index.tolist()
     position = {symbol: i for i, symbol in enumerate(ranked)}
+    sectors = sectors or {}
+    per_sector: dict[str, int] = {}
+    chosen: list[str] = []
 
-    keep = sorted(
-        (s for s in set(current) if s in position and position[s] < keep_rank),
-        key=lambda s: position[s],
-    )[:top_n]
-    fill = [s for s in ranked if s not in keep][: top_n - len(keep)]
-    return keep + fill
+    def try_add(symbol: str) -> None:
+        if len(chosen) >= top_n or symbol in chosen:
+            return
+        sector = sectors.get(symbol)
+        if max_per_sector is not None and sector not in (None, "Unbekannt"):
+            if per_sector.get(sector, 0) >= max_per_sector:
+                return  # Branche ist schon voll
+            per_sector[sector] = per_sector.get(sector, 0) + 1
+        chosen.append(symbol)
+
+    # 1. Gehaltene Aktien behalten, solange sie gut genug sind (beste zuerst)
+    for symbol in sorted((s for s in set(current) if s in position and position[s] < keep_rank),
+                         key=lambda s: position[s]):
+        try_add(symbol)
+    # 2. Freie Plätze nach Rangliste auffüllen
+    for symbol in ranked:
+        try_add(symbol)
+    return chosen
 
 
 def target_weights(symbols: list[str], max_weight: float, cash_buffer: float) -> dict[str, float]:

@@ -61,3 +61,15 @@ def test_dry_run_sends_no_orders(prices, tmp_project):
     out = run(broker, make_loader(prices), universe, prices.close.index[-1].date(), settings, dry_run=True)
     assert out["orders"] and broker.positions() == {}
     assert not (tmp_project / "state" / "state.json").exists()
+
+
+def test_daily_run_respects_sector_cap(prices, tmp_project):
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10, max_per_sector=3)
+    broker = SimulatedBroker(cash=100_000, prices=prices.close.iloc[-1].to_dict())
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    sectors = {s: f"Branche{i % 4}" for i, s in enumerate(universe)}
+    run(broker, make_loader(prices), universe, prices.close.index[-1].date(), settings, sectors=sectors)
+    held = list(broker.positions())
+    assert len(held) == 10
+    assert pd.Series([sectors[s] for s in held]).value_counts().max() <= 3
+    assert "Branche" in (tmp_project / "reports" / "README.md").read_text()

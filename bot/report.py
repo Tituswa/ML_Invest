@@ -58,6 +58,7 @@ def write_status_report(
     orders: list[dict],
     notes: list[str],
     top_scores: pd.Series | None = None,
+    sectors: dict[str, str] | None = None,
 ) -> None:
     config.REPORT_DIR.mkdir(parents=True, exist_ok=True)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -73,6 +74,8 @@ def write_status_report(
     if positions:
         pos = pd.DataFrame({"Wert ($)": pd.Series(positions)})
         pos["Anteil"] = (pos["Wert ($)"] / equity).map(lambda v: f"{v:.1%}")
+        if sectors:
+            pos["Branche"] = [sectors.get(s, "Unbekannt") for s in pos.index]
         pos = pos.sort_values("Wert ($)", ascending=False)
         pos["Wert ($)"] = pos["Wert ($)"].map(lambda v: f"{v:,.2f}")
         pos.index.name = "Aktie"

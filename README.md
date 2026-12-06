@@ -22,6 +22,7 @@ und damit ein **Alpaca Papierdepot** (Spielgeld) verwaltet. Alles läuft automat
           │
           ▼
  4. Die 20 besten Aktien bilden das Zieldepot    ◄── einmal pro Woche umgeschichtet
+    (höchstens 4 aus derselben Branche)
           │
           ▼
  5. Kauf und Verkaufsorders an das Alpaca Papierdepot
@@ -120,10 +121,11 @@ python -m bot.backtest --provider yfinance --years 8
 ## Ideen zum Weiterlernen
 
 1. In `bot/config.py` `top_n` auf 10 oder 40 ändern und den Backtest vergleichen.
-2. In `bot/features.py` ein neues Merkmal ergänzen (z.B. Rendite der letzten 10 Tage).
-3. Die Wichtigkeit der Merkmale in `models/model_info.json` ansehen: Was nutzt das Modell am meisten?
-4. Ein Diagramm aus `reports/equity_log.csv` bauen (Bot gegen SPY).
-5. Statt Gleichgewichtung die Gewichte nach Volatilität verteilen.
+2. In `bot/config.py` die Branchengrenze `max_per_sector` auf `None` (keine Grenze) oder 2 setzen und vergleichen.
+3. In `bot/features.py` ein neues Merkmal ergänzen (z.B. Rendite der letzten 10 Tage).
+4. Die Wichtigkeit der Merkmale in `models/model_info.json` ansehen: Was nutzt das Modell am meisten?
+5. Ein Diagramm aus `reports/equity_log.csv` bauen (Bot gegen SPY).
+6. Statt Gleichgewichtung die Gewichte nach Volatilität verteilen.
 
 ## Gut zu wissen
 

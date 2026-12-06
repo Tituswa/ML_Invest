@@ -38,6 +38,8 @@ class Settings:
     cash_buffer: float = 0.02   # 2 % bleiben immer als Bargeld liegen
     min_trade_usd: float = 25.0 # kleinere Anpassungen als 25 $ werden ignoriert
     min_price: float = 5.0      # Aktien unter 5 $ werden nicht gekauft
+    max_per_sector: int | None = 4  # höchstens 4 Aktien aus derselben Branche (gegen Klumpenrisiko)
+                                    # None = keine Grenze
 
     # Modell
     horizon_days: int = 20      # das Modell schätzt, welche Aktien in den nächsten

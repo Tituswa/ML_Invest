@@ -36,7 +36,7 @@ from .features import build_features, latest_features
 from .portfolio import plan_orders, select_portfolio, target_weights
 from .report import append_trades, update_equity_log, write_status_report
 from .state import BotState, load_state, save_state
-from .universe import load_sp500_tickers
+from .universe import load_sp500_sectors, load_sp500_tickers
 
 log = logging.getLogger("bot")
 
@@ -55,6 +55,7 @@ def run(
     dry_run: bool = False,
     force_rebalance: bool = False,
     force_retrain: bool = False,
+    sectors: dict[str, str] | None = None,
 ) -> dict:
     notes: list[str] = []
     state = load_state()
@@ -109,11 +110,15 @@ def run(
         top_scores = scores
 
         positions = broker.positions()
-        chosen = select_portfolio(scores, positions.keys(), settings.top_n, settings.keep_rank)
+        chosen = select_portfolio(scores, positions.keys(), settings.top_n, settings.keep_rank,
+                                  sectors=sectors, max_per_sector=settings.max_per_sector)
         weights = target_weights(chosen, settings.max_weight, settings.cash_buffer)
         orders = plan_orders(weights, positions, account.equity, settings.min_trade_usd)
 
         log.info("Zieldepot: %s", ", ".join(chosen))
+        if sectors:
+            counts = pd.Series([sectors.get(s, "Unbekannt") for s in chosen]).value_counts()
+            log.info("Branchen: %s", ", ".join(f"{k} {v}" for k, v in counts.items()))
         for order in orders:
             log.info("  %s", order)
 
@@ -147,7 +152,7 @@ def run(
         save_state(state)
 
     write_status_report(state, account.equity, account.cash, broker.positions(), bench_close,
-                        results, notes, top_scores)
+                        results, notes, top_scores, sectors)
     log.info("Fertig. Depotwert: %.2f $", account.equity)
     return {"status": "ok", "retrained": need_retrain, "rebalanced": need_rebalance,
             "orders": results, "equity": account.equity}
@@ -169,7 +174,8 @@ def main(argv: list[str] | None = None) -> None:
         return load_prices(symbols, start=start, provider=args.provider)
 
     run(broker, loader, load_sp500_tickers(), today_ny().date(),
-        dry_run=args.dry_run, force_rebalance=args.force_rebalance, force_retrain=args.force_retrain)
+        dry_run=args.dry_run, force_rebalance=args.force_rebalance, force_retrain=args.force_retrain,
+        sectors=load_sp500_sectors())
 
 
 if __name__ == "__main__":

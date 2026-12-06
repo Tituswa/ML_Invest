@@ -76,7 +76,8 @@ def performance_metrics(daily: pd.Series) -> dict[str, float]:
     }
 
 
-def run_backtest(prices: PriceData, settings: Settings = SETTINGS) -> BacktestResult:
+def run_backtest(prices: PriceData, settings: Settings = SETTINGS,
+                 sectors: dict[str, str] | None = None) -> BacktestResult:
     bench = settings.benchmark
     close = prices.close.drop(columns=[bench], errors="ignore")
     volume = prices.volume.drop(columns=[bench], errors="ignore")
@@ -116,7 +117,8 @@ def run_backtest(prices: PriceData, settings: Settings = SETTINGS) -> BacktestRe
             prices_today = close.loc[today, X_today.index]
             X_today = X_today[prices_today >= settings.min_price]
             scores = ml.predict(booster, X_today)
-            chosen = select_portfolio(scores, weights[weights > 0].index, settings.top_n, settings.keep_rank)
+            chosen = select_portfolio(scores, weights[weights > 0].index, settings.top_n, settings.keep_rank,
+                                      sectors=sectors, max_per_sector=settings.max_per_sector)
             new_weights = pd.Series(target_weights(chosen, settings.max_weight, settings.cash_buffer))
             turnover = new_weights.sub(weights, fill_value=0).abs().sum()
             turnovers.append(turnover)
@@ -153,7 +155,7 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS) -> None:
     text = f"""# Backtest Ergebnis
 
 Zeitraum: {start} bis {end}
-Aktien im Depot: {settings.top_n}, Umschichtung alle {settings.backtest_rebalance_every} Handelstage,
+Aktien im Depot: {settings.top_n} (höchstens {settings.max_per_sector or "beliebig viele"} je Branche), Umschichtung alle {settings.backtest_rebalance_every} Handelstage,
 neues Training alle {settings.backtest_retrain_every} Handelstage ({result.n_retrains} Trainings insgesamt)
 Angenommene Kosten: {settings.cost_bps} Basispunkte je Umsatz, durchschnittlicher Umsatz je Umschichtung: {result.turnover:.0%}
 
@@ -171,7 +173,7 @@ keine Steuern. Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft.
 
 
 def main(argv: list[str] | None = None) -> None:
-    from .universe import load_sp500_tickers
+    from .universe import load_sp500_sectors, load_sp500_tickers
 
     parser = argparse.ArgumentParser(description="Backtest der ML Strategie")
     parser.add_argument("--provider", default="alpaca", choices=["alpaca", "yfinance"])
@@ -183,7 +185,7 @@ def main(argv: list[str] | None = None) -> None:
     start = today_ny() - pd.DateOffset(years=args.years)
     prices = load_prices(symbols, start=start, provider=args.provider)
 
-    result = run_backtest(prices)
+    result = run_backtest(prices, sectors=load_sp500_sectors())
     write_report(result)
     print(result.metrics().round(3).to_string())
 

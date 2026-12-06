@@ -26,3 +26,29 @@ def test_plan_orders_sells_first_and_ignores_small():
     assert orders[0].symbol == "C" and orders[0].close_all
     assert [o.symbol for o in orders] == ["C", "B"]  # A ist schon richtig gewichtet
     assert orders[1].side == "buy" and orders[1].notional == pytest.approx(180.0)
+
+
+def test_sector_cap_limits_concentration():
+    scores = pd.Series({f"S{i}": 100 - i for i in range(30)})
+    # Die 10 besten Aktien sind alle aus derselben Branche
+    sectors = {f"S{i}": "Tech" if i < 10 else f"Branche{i % 4}" for i in range(30)}
+    chosen = select_portfolio(scores, [], top_n=10, keep_rank=20, sectors=sectors, max_per_sector=4)
+    assert len(chosen) == 10
+    assert sum(sectors[s] == "Tech" for s in chosen) == 4
+    assert chosen[:4] == ["S0", "S1", "S2", "S3"]  # die besten Tech Aktien bleiben
+
+
+def test_sector_cap_applies_to_holdings_and_ignores_unknown():
+    scores = pd.Series({f"S{i}": 100 - i for i in range(30)})
+    sectors = {f"S{i}": "Tech" for i in range(6)}  # S6 bis S29 ohne bekannte Branche
+    chosen = select_portfolio(scores, current=["S5", "S4", "S3"], top_n=6, keep_rank=20,
+                              sectors=sectors, max_per_sector=2)
+    assert chosen[:2] == ["S3", "S4"]   # gehaltene Tech Aktien, aber nur 2 erlaubt
+    assert "S5" not in chosen
+    assert chosen[2:] == ["S6", "S7", "S8", "S9"]
+
+
+def test_no_cap_when_disabled():
+    scores = pd.Series({f"S{i}": 100 - i for i in range(10)})
+    sectors = {f"S{i}": "Tech" for i in range(10)}
+    assert len(select_portfolio(scores, [], 5, 10, sectors=sectors, max_per_sector=None)) == 5
