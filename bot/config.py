@@ -40,8 +40,9 @@ class Settings:
     min_price: float = 5.0      # Aktien unter 5 $ werden nicht gekauft
     max_per_sector: int | None = 4  # höchstens 4 Aktien aus derselben Branche (gegen Klumpenrisiko)
                                     # None = keine Grenze
-    vol_exclude_top: float | None = 0.20  # die 20 % schwankungsstärksten Aktien (letzte 3 Monate)
-                                          # werden nicht gekauft. None = keine Grenze
+    vol_exclude_top: float | None = None  # z.B. 0.20 = die 20 % schwankungsstärksten Aktien (letzte
+                                          # 3 Monate) werden nicht gekauft. None = keine Grenze.
+                                          # Abgeschaltet nach Backtest vom 06.12.2026 (Variante 4 gewählt).
 
     # Modell
     horizon_days: int = 20      # das Modell schätzt, welche Aktien in den nächsten
@@ -60,6 +61,8 @@ class Settings:
     backtest_retrain_every: int = 63    # im Backtest alle 63 Handelstage (ca. 3 Monate) neu trainieren
     backtest_rebalance_every: int = 10  # im Backtest alle 2 Wochen (10 Handelstage) umschichten
     backtest_min_train_days: int = 504  # mindestens 2 Jahre Daten, bevor zum ersten Mal trainiert wird
+    backtest_vol_exclude_top: float = 0.20  # Vola Grenze für die Vergleichsvarianten im Backtest,
+                                            # unabhängig davon, ob sie live genutzt wird
 
     # Daten
     benchmark: str = "SPY"      # Vergleichsmaßstab: ETF auf den S&P 500

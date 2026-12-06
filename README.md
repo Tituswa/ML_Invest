@@ -22,8 +22,7 @@ und damit ein **Alpaca Papierdepot** (Spielgeld) verwaltet. Alles läuft automat
           │
           ▼
  4. Die 20 besten Aktien bilden das Zieldepot    ◄── alle 2 Wochen umgeschichtet
-    (ohne die 20 % schwankungsstärksten Aktien,
-     höchstens 4 aus derselben Branche)
+    (höchstens 4 aus derselben Branche)
           │
           ▼
  5. Kauf und Verkaufsorders an das Alpaca Papierdepot

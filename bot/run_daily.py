@@ -7,7 +7,7 @@ Ablauf:
   3. Umschichtung fällig (alle 2 Wochen)?
        -> aktuelle Merkmale berechnen
        -> Modell bewertet alle Aktien
-       -> schwankungsstärkste 20 % aussortieren
+       -> optional: schwankungsstärkste Aktien aussortieren (vol_exclude_top)
        -> Zieldepot bestimmen (höchstens 4 Aktien je Branche)
        -> Kauf und Verkaufsorders an das Alpaca Papierdepot schicken
   4. Depotwert protokollieren und Bericht schreiben.

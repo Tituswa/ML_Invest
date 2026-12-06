@@ -92,15 +92,18 @@ def default_variants(settings: Settings = SETTINGS) -> dict[str, Settings]:
     (Rendite je Risiko). Die Wirkung einer einzelnen Grenze siehst du im
     Vergleich mit Variante 3, weil sich dort nur die Grenze unterscheidet.
     """
+    sector = settings.max_per_sector or 4
+    vol = settings.vol_exclude_top or settings.backtest_vol_exclude_top
     no_limits = replace(settings, max_per_sector=None, vol_exclude_top=None)
+    all_limits = replace(settings, max_per_sector=sector, vol_exclude_top=vol)
     old, new = "return", "risk_adjusted"
     return {
         "1 Altes Ziel, ohne Grenzen": replace(no_limits, target=old),
-        "2 Altes Ziel, alle Grenzen": replace(settings, target=old),
+        "2 Altes Ziel, alle Grenzen": replace(all_limits, target=old),
         "3 Neues Ziel, ohne Grenzen": replace(no_limits, target=new),
-        "4 Neues Ziel + Branchengrenze": replace(no_limits, target=new, max_per_sector=settings.max_per_sector),
-        "5 Neues Ziel + Vola Grenze": replace(no_limits, target=new, vol_exclude_top=settings.vol_exclude_top),
-        "6 Neues Ziel, alle Grenzen": replace(settings, target=new),
+        "4 Neues Ziel + Branchengrenze": replace(no_limits, target=new, max_per_sector=sector),
+        "5 Neues Ziel + Vola Grenze": replace(no_limits, target=new, vol_exclude_top=vol),
+        "6 Neues Ziel, alle Grenzen": replace(all_limits, target=new),
     }
 
 
@@ -163,7 +166,9 @@ def run_backtest(
     boosters: dict = {}
     n_retrains = 0
     ic_rows = []
-    vol_cut = settings.vol_exclude_top
+    # Vola Grenze für IC Messung und fairen Vergleich: aus den Varianten, sonst Standardwert
+    vol_cut = next((v.vol_exclude_top for v in variants.values() if v.vol_exclude_top),
+                   settings.backtest_vol_exclude_top)
 
     for i in range(start, len(dates) - 1):
         today, tomorrow = dates[i], dates[i + 1]
