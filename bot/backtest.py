@@ -51,7 +51,7 @@ TRADING_DAYS = 252
 @dataclass
 class BacktestResult:
     returns: pd.DataFrame          # tägliche Renditen, eine Spalte je Variante plus "SPY" und "Alle gleich"
-    turnover: dict[str, float]     # durchschnittlicher Umsatz pro Umschichtung je Variante
+    turnover: dict[str, float]     # durchschnittlicher Umsatz (Käufe + Verkäufe) pro Umschichtung je Variante
     n_retrains: int
     variants: dict[str, Settings]  # Einstellungen je Variante
 
@@ -198,8 +198,11 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS) -> None:
     fmt.index.name = "Strategie"
     for col in m.columns:
         fmt[col] = m[col].map(lambda v: f"{v:.2f}" if col == "Sharpe Ratio" else f"{v:.1%}")
-    # Umsatz pro Jahr: Umsatz je Umschichtung x Umschichtungen pro Jahr
-    yearly_turnover = {name: result.turnover[name] * TRADING_DAYS / v.backtest_rebalance_every
+    # Umsatz pro Jahr: Umsatz je Umschichtung x Umschichtungen pro Jahr.
+    # result.turnover zählt Käufe UND Verkäufe (für die Kosten richtig). Ein kompletter
+    # Tausch des Depots ergäbe dort 200 %. Für die Anzeige halbieren wir, damit
+    # 100 % = "Depot einmal komplett ausgetauscht" bedeutet.
+    yearly_turnover = {name: result.turnover[name] / 2 * TRADING_DAYS / v.backtest_rebalance_every
                        for name, v in result.variants.items()}
     fmt["Umsatz p.a."] = [f"{yearly_turnover[n]:.0%}" if n in yearly_turnover else "" for n in fmt.index]
 
@@ -228,7 +231,7 @@ Angenommene Kosten: {settings.cost_bps} Basispunkte je Umsatz
 * *Sharpe Ratio* = Rendite im Verhältnis zur Schwankung. Höher ist besser. Das ist die fairste Zahl, um
   Varianten mit unterschiedlichem Risiko zu vergleichen.
 * *Max. Verlust* = größter Rückgang vom Höchststand. So viel hättest du zwischenzeitlich aushalten müssen.
-* *Umsatz p.a.* = wie oft das Depot pro Jahr rechnerisch komplett getauscht wird (100 % = einmal).
+* *Umsatz p.a.* = wie oft das Depot pro Jahr rechnerisch komplett ausgetauscht wird (100 % = einmal).
 * Die Wirkung einer Grenze siehst du im Vergleich mit Variante 2, weil sich nur die Grenze unterscheidet.
 
 **Einschränkungen:** Survivorship Bias (nur heutige Indexmitglieder), Handel zum Schlusskurs,
