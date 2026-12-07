@@ -68,18 +68,34 @@ class AlpacaPaperBroker:
 
     def _wait_for_orders(self, order_ids: list[str], timeout_s: int = 120) -> None:
         """Wartet, bis die Orders ausgeführt (oder endgültig abgelehnt) sind."""
-        final = {"filled", "canceled", "expired", "rejected", "done_for_day"}
         deadline = time.time() + timeout_s
         pending = set(order_ids)
         while pending and time.time() < deadline:
             for oid in list(pending):
                 status = str(self.client.get_order_by_id(oid).status.value)
-                if status in final:
+                if status in FINAL_ORDER_STATUS:
                     pending.discard(oid)
             if pending:
                 time.sleep(3)
         if pending:
             log.warning("%d Orders nach %ds noch offen.", len(pending), timeout_s)
+
+    def _wait_and_update(self, tracked: list[tuple[str, dict]], what: str) -> None:
+        """
+        Wartet auf die Orders und trägt danach den endgültigen Status ins Ergebnis ein.
+        Fehler beim Warten brechen den Lauf NICHT ab, die Orders sind ja schon unterwegs.
+        """
+        if not tracked:
+            return
+        try:
+            self._wait_for_orders([oid for oid, _ in tracked])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Warten auf %s fehlgeschlagen: %s", what, exc)
+        for oid, result in tracked:
+            try:
+                result["status"] = str(self.client.get_order_by_id(oid).status.value)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Status der Order für %s nicht abrufbar: %s", result["symbol"], exc)
 
     def execute(self, orders: list[PlannedOrder]) -> list[dict]:
         from alpaca.trading.enums import OrderSide, TimeInForce
@@ -89,12 +105,14 @@ class AlpacaPaperBroker:
         # Alte, noch offene Orders stornieren, damit nichts doppelt läuft
         self.client.cancel_orders()
 
-        def record(order: PlannedOrder, status: str, detail: str = "") -> None:
-            results.append({"symbol": order.symbol, "side": order.side, "notional": order.notional,
-                            "close_all": order.close_all, "status": status, "detail": detail})
+        def record(order: PlannedOrder, status: str, detail: str = "") -> dict:
+            row = {"symbol": order.symbol, "side": order.side, "notional": order.notional,
+                   "close_all": order.close_all, "status": status, "detail": detail}
+            results.append(row)
+            return row
 
         # 1. Verkäufe
-        sell_ids = []
+        sells: list[tuple[str, dict]] = []   # (Order ID, Ergebniszeile); IDs werden nicht gespeichert
         for order in (o for o in orders if o.side == "sell"):
             try:
                 if order.close_all:
@@ -103,13 +121,11 @@ class AlpacaPaperBroker:
                     resp = self.client.submit_order(MarketOrderRequest(
                         symbol=order.symbol, notional=order.notional,
                         side=OrderSide.SELL, time_in_force=TimeInForce.DAY))
-                sell_ids.append(str(resp.id))
-                record(order, "submitted")
+                sells.append((str(resp.id), record(order, "submitted")))
             except Exception as exc:  # noqa: BLE001
                 log.error("Verkauf %s fehlgeschlagen: %s", order.symbol, exc)
                 record(order, "error", str(exc))
-        if sell_ids:
-            self._wait_for_orders(sell_ids)
+        self._wait_and_update(sells, "Verkäufe")
 
         # 2. Käufe, notfalls verkleinert, damit nie mehr als das Bargeld ausgegeben wird
         buys = [o for o in orders if o.side == "buy"]
@@ -118,20 +134,76 @@ class AlpacaPaperBroker:
         scale = min(1.0, cash / total) if total > 0 else 1.0
         if scale < 1.0:
             log.warning("Nicht genug Bargeld: Käufe werden auf %.0f %% verkleinert.", scale * 100)
+        bought: list[tuple[str, dict]] = []
         for order in buys:
             amount = round(order.notional * scale, 2)
             if amount < 1:
                 continue  # Alpaca Minimum ist 1 $
             try:
-                self.client.submit_order(MarketOrderRequest(
+                resp = self.client.submit_order(MarketOrderRequest(
                     symbol=order.symbol, notional=amount,
                     side=OrderSide.BUY, time_in_force=TimeInForce.DAY))
                 order.notional = amount
-                record(order, "submitted")
+                bought.append((str(resp.id), record(order, "submitted")))
             except Exception as exc:  # noqa: BLE001
                 log.error("Kauf %s fehlgeschlagen: %s", order.symbol, exc)
                 record(order, "error", str(exc))
+        # 3. Auf die Käufe warten, damit Bericht und Protokoll das echte Depot zeigen
+        self._wait_and_update(bought, "Käufe")
         return results
+
+    # Nur lesen: Momentaufnahme des Depots
+
+    def snapshot(self, order_limit: int = 50) -> dict:
+        """
+        Liest Konto, Positionen und die letzten Orders. Gibt KEINE Orders auf.
+        Kontonummer und Order IDs werden bewusst nicht übernommen.
+        """
+        from alpaca.trading.enums import QueryOrderStatus
+        from alpaca.trading.requests import GetOrdersRequest
+
+        acc = self.client.get_account()
+        positions = [{
+            "symbol": p.symbol,
+            "qty": _num(p.qty),
+            "avg_entry_price": _num(p.avg_entry_price),
+            "current_price": _num(p.current_price),
+            "market_value": _num(p.market_value),
+            "unrealized_pl": _num(p.unrealized_pl),
+            "unrealized_plpc": _num(p.unrealized_plpc),
+        } for p in self.client.get_all_positions()]
+        orders = [{
+            "symbol": o.symbol,
+            "side": _enum(o.side),
+            "notional": _num(o.notional),
+            "qty": _num(o.qty),
+            "filled_qty": _num(o.filled_qty),
+            "filled_avg_price": _num(o.filled_avg_price),
+            "status": _enum(o.status),
+            "submitted_at": o.submitted_at.isoformat() if o.submitted_at else None,
+            "filled_at": o.filled_at.isoformat() if o.filled_at else None,
+        } for o in self.client.get_orders(GetOrdersRequest(status=QueryOrderStatus.ALL, limit=order_limit))]
+        return {
+            "account": {
+                "equity": _num(acc.equity),
+                "cash": _num(acc.cash),
+                "last_equity": _num(acc.last_equity),
+            },
+            "positions": positions,
+            "orders": orders,
+        }
+
+
+FINAL_ORDER_STATUS = {"filled", "canceled", "expired", "rejected", "done_for_day"}
+
+
+def _num(value) -> float | None:
+    """Alpaca liefert Zahlen oft als Text ("123.45"). Hier wird daraus eine Zahl."""
+    return None if value is None or value == "" else float(value)
+
+
+def _enum(value) -> str | None:
+    return None if value is None else str(getattr(value, "value", value))
 
 
 @dataclass
@@ -155,6 +227,14 @@ class SimulatedBroker:
 
     def tradable_symbols(self) -> set[str]:
         return set(self.prices)
+
+    def snapshot(self, order_limit: int = 50) -> dict:
+        acc = self.account()
+        positions = [{"symbol": s, "qty": q, "avg_entry_price": None, "current_price": self.prices[s],
+                      "market_value": q * self.prices[s], "unrealized_pl": None, "unrealized_plpc": None}
+                     for s, q in self.shares.items() if q > 1e-9]
+        return {"account": {"equity": acc.equity, "cash": acc.cash, "last_equity": acc.last_equity},
+                "positions": positions, "orders": []}
 
     def execute(self, orders: list[PlannedOrder]) -> list[dict]:
         results = []

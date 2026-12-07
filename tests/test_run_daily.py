@@ -38,6 +38,8 @@ def test_full_daily_cycle(prices, tmp_project):
     assert state.last_train == today.isoformat()
     assert (tmp_project / "reports" / "README.md").exists()
     assert (tmp_project / "reports" / "equity_log.csv").exists()
+    assert (tmp_project / "reports" / "depot.md").exists()
+    assert (tmp_project / "reports" / "depot.json").exists()
 
     # Am nächsten Tag: nichts fällig
     out2 = run(broker, make_loader(prices), universe, date.fromordinal(today.toordinal() + 1), settings)

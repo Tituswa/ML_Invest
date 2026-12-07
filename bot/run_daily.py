@@ -10,7 +10,7 @@ Ablauf:
        -> optional: schwankungsstärkste Aktien aussortieren (vol_exclude_top)
        -> Zieldepot bestimmen (höchstens 4 Aktien je Branche)
        -> Kauf und Verkaufsorders an das Alpaca Papierdepot schicken
-  4. Depotwert protokollieren und Bericht schreiben.
+  4. Depotwert protokollieren, Bericht und Depot Momentaufnahme schreiben.
 
 Starten:
   python -m bot.run_daily                    normaler Lauf
@@ -36,6 +36,7 @@ from .data import PriceData, load_prices, today_ny
 from .features import build_features, latest_features
 from .portfolio import filter_candidates, plan_orders, select_portfolio, target_weights
 from .report import append_trades, update_equity_log, write_status_report
+from .snapshot import save_snapshot
 from .state import BotState, load_state, save_state
 from .universe import load_sp500_sectors, load_sp500_tickers
 
@@ -157,6 +158,7 @@ def run(
 
     write_status_report(state, account.equity, account.cash, broker.positions(), bench_close,
                         results, notes, top_scores, sectors)
+    save_snapshot(broker, sectors)  # reports/depot.md und depot.json aktualisieren
     log.info("Fertig. Depotwert: %.2f $", account.equity)
     return {"status": "ok", "retrained": need_retrain, "rebalanced": need_rebalance,
             "orders": results, "equity": account.equity}

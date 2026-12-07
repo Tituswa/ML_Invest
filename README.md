@@ -73,7 +73,10 @@ GitHub lässt geplante Läufe bei hoher Auslastung manchmal ausfallen. Deshalb g
 Du kannst den ersten echten Lauf auch sofort starten: **Run workflow** mit **Probelauf** abgehakt.
 
 Den aktuellen Stand findest du immer in [`reports/README.md`](reports/README.md).
-Die Positionen siehst du auch direkt im Alpaca Dashboard.
+Alle Positionen mit Einstandskurs, Gewinn oder Verlust und die letzten Orders stehen in
+[`reports/depot.md`](reports/depot.md). Diese Datei wird nach jedem Lauf und an Werktagen nach Börsenschluss
+aktualisiert. Per Knopfdruck geht es über **Actions** → **Depot abfragen** → **Run workflow**.
+Dieser Workflow liest nur, er kauft und verkauft nichts.
 
 ### 5. Backtest ansehen
 
@@ -94,6 +97,7 @@ Die Positionen siehst du auch direkt im Alpaca Dashboard.
 | `bot/run_daily.py` | Der tägliche Ablauf |
 | `bot/backtest.py` | Simulation mit historischen Daten |
 | `bot/report.py` | Berichte schreiben |
+| `bot/snapshot.py` | Depot abfragen (nur lesen) und in `reports/depot.md` speichern |
 | `tests/` | Automatische Tests mit künstlichen Kursdaten |
 | `.github/workflows/` | Zeitpläne für GitHub Actions |
 
