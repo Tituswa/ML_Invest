@@ -37,7 +37,10 @@ permissions:
   contents: write
 
 concurrency:
-  group: trading-bot
+  # Nie zwei Bot Läufe gleichzeitig (sie schreiben beide ins Repository).
+  # Umbenannt am 07.12.2026: ein bei einer GitHub Störung hängengebliebener Lauf
+  # blockierte die alte Gruppe "trading-bot".
+  group: ml-bot
   cancel-in-progress: false
 
 jobs:
