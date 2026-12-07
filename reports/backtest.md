@@ -1,36 +1,48 @@
 # Backtest Ergebnis
 
-Zeitraum: 2021-12-08 bis 2026-12-04  
+Zeitraum: 2019-01-07 bis 2025-12-31  
 Aktien im Depot: 20, neues Training alle 63 Handelstage
-(20 Trainingstermine, je Lernziel ein Modell, das sich alle Varianten mit diesem Ziel teilen)  
-Angenommene Kosten: 5.0 Basispunkte je Umsatz
+(28 Trainingstermine, je Lernziel ein Modell, das sich alle Varianten mit diesem Ziel teilen)  
+Angenommene Kosten: 5.0 Basispunkte je Umsatz  
+**Prüfzeitraum ab 2026-01-01 ist ausgeblendet** (wird erst ganz am Ende einmal ausgewertet).  
 
 | Strategie | Gesamtrendite | Rendite p.a. | Volatilität p.a. | Sharpe Ratio | Max. Verlust (Drawdown) | Umsatz p.a. |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 Altes Ziel, ohne Grenzen | 198.5% | 24.6% | 33.6% | 0.82 | -37.1% | 1061% |
-| 2 Altes Ziel, alle Grenzen | 46.4% | 8.0% | 18.0% | 0.52 | -18.6% | 1350% |
-| 3 Neues Ziel, ohne Grenzen | 175.3% | 22.6% | 22.6% | 1.02 | -22.9% | 1142% |
-| 4 Neues Ziel + Branchengrenze | 176.7% | 22.7% | 21.1% | 1.08 | -21.8% | 1200% |
-| 5 Neues Ziel + Vola Grenze | 58.7% | 9.7% | 14.1% | 0.73 | -14.7% | 1096% |
-| 6 Neues Ziel, alle Grenzen | 49.9% | 8.5% | 14.1% | 0.65 | -16.4% | 1172% |
-| SPY | 66.2% | 10.8% | 17.5% | 0.67 | -24.5% |  |
-| Alle gleich | 92.0% | 14.0% | 16.9% | 0.86 | -20.4% |  |
-| Alle gleich, nur ruhigere 80% | 62.3% | 10.2% | 15.1% | 0.72 | -18.6% |  |
+| A Live Einstellung | 113.1% | 11.5% | 16.4% | 0.74 | -36.0% | 944% |
+| B + Branchenmerkmale | 91.2% | 9.7% | 16.9% | 0.64 | -34.1% | 1087% |
+| SPY | 200.4% | 17.1% | 19.4% | 0.91 | -33.8% |  |
+| Alle gleich | 145.5% | 13.7% | 20.9% | 0.72 | -40.1% |  |
+| Alle gleich, nur ruhigere 80% | 131.8% | 12.8% | 18.8% | 0.74 | -37.5% |  |
 
 **Varianten:**
-* **1 Altes Ziel, ohne Grenzen**: Lernziel: Rendite, Umschichtung alle 10 Handelstage, Branchengrenze: keine, Vola Grenze: keine
-* **2 Altes Ziel, alle Grenzen**: Lernziel: Rendite, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: oberste 20% ausgeschlossen
-* **3 Neues Ziel, ohne Grenzen**: Lernziel: Rendite je Risiko, Umschichtung alle 10 Handelstage, Branchengrenze: keine, Vola Grenze: keine
-* **4 Neues Ziel + Branchengrenze**: Lernziel: Rendite je Risiko, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
-* **5 Neues Ziel + Vola Grenze**: Lernziel: Rendite je Risiko, Umschichtung alle 10 Handelstage, Branchengrenze: keine, Vola Grenze: oberste 20% ausgeschlossen
-* **6 Neues Ziel, alle Grenzen**: Lernziel: Rendite je Risiko, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: oberste 20% ausgeschlossen
+* **A Live Einstellung**: Lernziel: Rendite je Risiko, Merkmale: Kursmerkmale, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
+* **B + Branchenmerkmale**: Lernziel: Rendite je Risiko, Merkmale: Kurs + Branchenmerkmale, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
+
+## Stabilität: Sharpe Ratio je Jahr
+
+Ein gutes Modell sollte nicht nur in einem einzigen Glücksjahr vorne liegen.
+
+| Strategie | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | besser als Alle gleich |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A Live Einstellung | 2.04 | 0.43 | 1.89 | 0.04 | 0.46 | 1.80 | 0.60 | 2 von 7 |
+| B + Branchenmerkmale | 2.02 | 0.38 | 1.58 | -0.22 | 0.51 | 1.62 | 0.38 | 2 von 7 |
+| SPY | 2.32 | 0.69 | 2.01 | -0.71 | 1.86 | 1.83 | 0.94 |  |
+| Alle gleich | 2.09 | 0.53 | 1.98 | -0.37 | 1.01 | 1.09 | 0.75 |  |
+| Alle gleich, nur ruhigere 80% | 2.26 | 0.52 | 2.06 | -0.37 | 0.97 | 1.35 | 0.52 |  |
+
+**IC je Jahr:**
+
+| Modell | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rendite je Risiko | -0.001 | -0.057 | +0.028 | +0.035 | -0.038 | -0.003 | -0.034 |
+| Rendite je Risiko, Kurs + Branchenmerkmale | +0.014 | -0.055 | -0.004 | +0.050 | -0.010 | +0.003 | -0.028 |
 
 ## Vorhersagequalität des Modells (IC)
 
-| Lernziel | Ø IC | IC > 0 | Ø IC ruhigere Aktien | IC ruhigere Aktien > 0 | Messungen |
+| Modell | Ø IC | IC > 0 | Ø IC ruhigere Aktien | IC ruhigere Aktien > 0 | Messungen |
 | --- | --- | --- | --- | --- | --- |
-| Rendite | +0.009 | 47% | -0.001 | 44% | 124 |
-| Rendite je Risiko | +0.005 | 49% | +0.003 | 49% | 124 |
+| Rendite je Risiko | -0.010 | 51% | -0.002 | 49% | 174 |
+| Rendite je Risiko, Kurs + Branchenmerkmale | -0.004 | 49% | +0.006 | 52% | 174 |
 
 Der *IC* (Information Coefficient) misst alle 10 Handelstage, wie gut die Rangliste des Modells zur
 tatsächlichen Rendite der folgenden 20 Handelstage passt. Er hängt nicht von den Portfolioregeln ab.
@@ -49,5 +61,8 @@ tatsächlichen Rendite der folgenden 20 Handelstage passt. Er hängt nicht von d
 * *Umsatz p.a.* = wie oft das Depot pro Jahr rechnerisch komplett ausgetauscht wird (100 % = einmal).
 * Die Wirkung einer Grenze siehst du im Vergleich mit Variante 2, weil sich nur die Grenze unterscheidet.
 
-**Einschränkungen:** Survivorship Bias (nur heutige Indexmitglieder), Handel zum Schlusskurs,
-keine Steuern. Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft.
+**Universum:** Damalige Zusammensetzung des S&P 500 an jedem Tag (747 Aktien insgesamt, 499 Indexstände, Quelle: github.com/fja05680/sp500). Kursabdeckung: 98.7% der Mitgliedstage. Ohne Kurse: 9 Aktien (z.B. BHGE, BK, BLL, CCE, FI, JEC, MMC, PKI, WLTW).
+Branchenzuordnung über ETFs stimmt bei 69% von 494 heutigen Mitgliedern mit der offiziellen Branche überein.
+
+**Einschränkungen:** Handel zum Schlusskurs, keine Steuern. Aktien, die den Index verlassen haben,
+haben keine Branche (zählen nicht zur Branchengrenze). Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft.

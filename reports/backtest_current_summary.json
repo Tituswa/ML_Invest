@@ -1,0 +1,111 @@
+{
+  "start": "2019-01-07",
+  "end": "2025-12-31",
+  "metrics": {
+    "1 Altes Ziel, ohne Grenzen": {
+      "Gesamtrendite": 4.1991,
+      "Rendite p.a.": 0.2667,
+      "Volatilität p.a.": 0.332,
+      "Sharpe Ratio": 0.8793,
+      "Max. Verlust (Drawdown)": -0.57
+    },
+    "2 Altes Ziel, alle Grenzen": {
+      "Gesamtrendite": 1.9969,
+      "Rendite p.a.": 0.1705,
+      "Volatilität p.a.": 0.2149,
+      "Sharpe Ratio": 0.8401,
+      "Max. Verlust (Drawdown)": -0.3662
+    },
+    "3 Neues Ziel, ohne Grenzen": {
+      "Gesamtrendite": 1.9385,
+      "Rendite p.a.": 0.1672,
+      "Volatilität p.a.": 0.1747,
+      "Sharpe Ratio": 0.9729,
+      "Max. Verlust (Drawdown)": -0.3333
+    },
+    "4 Neues Ziel + Branchengrenze": {
+      "Gesamtrendite": 2.3563,
+      "Rendite p.a.": 0.1897,
+      "Volatilität p.a.": 0.175,
+      "Sharpe Ratio": 1.0803,
+      "Max. Verlust (Drawdown)": -0.3422
+    },
+    "5 Neues Ziel + Vola Grenze": {
+      "Gesamtrendite": 1.3546,
+      "Rendite p.a.": 0.1307,
+      "Volatilität p.a.": 0.1651,
+      "Sharpe Ratio": 0.8267,
+      "Max. Verlust (Drawdown)": -0.3333
+    },
+    "6 Neues Ziel, alle Grenzen": {
+      "Gesamtrendite": 1.5176,
+      "Rendite p.a.": 0.1416,
+      "Volatilität p.a.": 0.1658,
+      "Sharpe Ratio": 0.882,
+      "Max. Verlust (Drawdown)": -0.3422
+    },
+    "SPY": {
+      "Gesamtrendite": 2.0043,
+      "Rendite p.a.": 0.1709,
+      "Volatilität p.a.": 0.194,
+      "Sharpe Ratio": 0.9107,
+      "Max. Verlust (Drawdown)": -0.3379
+    },
+    "Alle gleich": {
+      "Gesamtrendite": 2.4585,
+      "Rendite p.a.": 0.1948,
+      "Volatilität p.a.": 0.2077,
+      "Sharpe Ratio": 0.9616,
+      "Max. Verlust (Drawdown)": -0.382
+    },
+    "Alle gleich, nur ruhigere 80%": {
+      "Gesamtrendite": 1.7583,
+      "Rendite p.a.": 0.1566,
+      "Volatilität p.a.": 0.1877,
+      "Sharpe Ratio": 0.8699,
+      "Max. Verlust (Drawdown)": -0.3642
+    }
+  },
+  "turnover_per_rebalance": {
+    "1 Altes Ziel, ohne Grenzen": 0.8377,
+    "2 Altes Ziel, alle Grenzen": 1.1654,
+    "3 Neues Ziel, ohne Grenzen": 0.8051,
+    "4 Neues Ziel + Branchengrenze": 0.8519,
+    "5 Neues Ziel + Vola Grenze": 0.7728,
+    "6 Neues Ziel, alle Grenzen": 0.821
+  },
+  "variants": {
+    "1 Altes Ziel, ohne Grenzen": {
+      "target": "return",
+      "feature_set": "base"
+    },
+    "2 Altes Ziel, alle Grenzen": {
+      "target": "return",
+      "feature_set": "base"
+    },
+    "3 Neues Ziel, ohne Grenzen": {
+      "target": "risk_adjusted",
+      "feature_set": "base"
+    },
+    "4 Neues Ziel + Branchengrenze": {
+      "target": "risk_adjusted",
+      "feature_set": "base"
+    },
+    "5 Neues Ziel + Vola Grenze": {
+      "target": "risk_adjusted",
+      "feature_set": "base"
+    },
+    "6 Neues Ziel, alle Grenzen": {
+      "target": "risk_adjusted",
+      "feature_set": "base"
+    }
+  },
+  "ic": {
+    "Rendite": 0.005,
+    "Rendite je Risiko": -0.0184
+  },
+  "ic_positive_share": {
+    "Rendite": 0.4943,
+    "Rendite je Risiko": 0.4195
+  }
+}

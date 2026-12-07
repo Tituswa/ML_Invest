@@ -1,0 +1,63 @@
+{
+  "start": "2019-01-07",
+  "end": "2025-12-31",
+  "metrics": {
+    "A Live Einstellung": {
+      "Gesamtrendite": 1.131,
+      "Rendite p.a.": 0.1146,
+      "Volatilität p.a.": 0.1643,
+      "Sharpe Ratio": 0.743,
+      "Max. Verlust (Drawdown)": -0.3597
+    },
+    "B + Branchenmerkmale": {
+      "Gesamtrendite": 0.9117,
+      "Rendite p.a.": 0.0974,
+      "Volatilität p.a.": 0.1686,
+      "Sharpe Ratio": 0.6359,
+      "Max. Verlust (Drawdown)": -0.3406
+    },
+    "SPY": {
+      "Gesamtrendite": 2.0043,
+      "Rendite p.a.": 0.1709,
+      "Volatilität p.a.": 0.194,
+      "Sharpe Ratio": 0.9107,
+      "Max. Verlust (Drawdown)": -0.3379
+    },
+    "Alle gleich": {
+      "Gesamtrendite": 1.4546,
+      "Rendite p.a.": 0.1375,
+      "Volatilität p.a.": 0.2088,
+      "Sharpe Ratio": 0.7219,
+      "Max. Verlust (Drawdown)": -0.4011
+    },
+    "Alle gleich, nur ruhigere 80%": {
+      "Gesamtrendite": 1.3177,
+      "Rendite p.a.": 0.1281,
+      "Volatilität p.a.": 0.1881,
+      "Sharpe Ratio": 0.7356,
+      "Max. Verlust (Drawdown)": -0.3747
+    }
+  },
+  "turnover_per_rebalance": {
+    "A Live Einstellung": 0.7495,
+    "B + Branchenmerkmale": 0.863
+  },
+  "variants": {
+    "A Live Einstellung": {
+      "target": "risk_adjusted",
+      "feature_set": "base"
+    },
+    "B + Branchenmerkmale": {
+      "target": "risk_adjusted",
+      "feature_set": "sector"
+    }
+  },
+  "ic": {
+    "Rendite je Risiko": -0.0099,
+    "Rendite je Risiko, Kurs + Branchenmerkmale": -0.0042
+  },
+  "ic_positive_share": {
+    "Rendite je Risiko": 0.5115,
+    "Rendite je Risiko, Kurs + Branchenmerkmale": 0.4885
+  }
+}
