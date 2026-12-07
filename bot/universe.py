@@ -127,15 +127,16 @@ def parse_changes_table(raw: pd.DataFrame) -> pd.DataFrame:
     flat = raw.copy()
     flat.columns = cols
 
-    def find(*words):
-        for c in cols:
-            if all(w.lower() in c.lower() for w in words):
-                return c
-        raise KeyError(f"Spalte mit {words} nicht gefunden: {cols}")
+    def find(*options):
+        for words in options:
+            for c in cols:
+                if all(w in c.lower() for w in words):
+                    return c
+        raise KeyError(f"Spalte mit {options} nicht gefunden: {cols}")
 
-    date_col = find("date")
-    added_col = find("added", "ticker")
-    removed_col = find("removed", "ticker")
+    date_col = find(("date",))
+    added_col = find(("added", "ticker"), ("added", "symbol"), ("addition", "ticker"), ("addition", "symbol"))
+    removed_col = find(("removed", "ticker"), ("removed", "symbol"), ("deletion", "ticker"), ("deletion", "symbol"))
     out = pd.DataFrame({
         "date": pd.to_datetime(flat[date_col], errors="coerce", format="mixed"),
         "added": flat[added_col].map(_clean_ticker),
@@ -155,7 +156,8 @@ def find_changes_table(tables: list[pd.DataFrame]) -> pd.DataFrame:
         if best is None or len(parsed) > len(best):
             best = parsed
     if best is None:
-        raise ValueError("Keine Tabelle mit Indexänderungen auf der Wikipedia Seite gefunden.")
+        found = "; ".join(f"Tabelle {i}: {[str(c) for c in t.columns][:8]}" for i, t in enumerate(tables))
+        raise ValueError(f"Keine Tabelle mit Indexänderungen auf der Wikipedia Seite gefunden. {found}")
     return best
 
 
