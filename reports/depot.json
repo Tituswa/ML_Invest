@@ -1,0 +1,432 @@
+{
+  "created_at": "2026-12-07T20:11:18+00:00",
+  "account": {
+    "equity": 99631.18,
+    "cash": 2000.2,
+    "last_equity": 100000.0
+  },
+  "positions": [
+    {
+      "symbol": "BE",
+      "qty": 25.116561586,
+      "avg_entry_price": 195.09,
+      "current_price": 194.065,
+      "market_value": 4874.245524,
+      "unrealized_pl": -25.744476,
+      "unrealized_plpc": -0.00525,
+      "sector": "Industrials"
+    },
+    {
+      "symbol": "CMS",
+      "qty": 68.569689336,
+      "avg_entry_price": 71.46,
+      "current_price": 71.4,
+      "market_value": 4895.875819,
+      "unrealized_pl": -4.114181,
+      "unrealized_plpc": -0.00084,
+      "sector": "Utilities"
+    },
+    {
+      "symbol": "CRL",
+      "qty": 14.134462266,
+      "avg_entry_price": 346.669715,
+      "current_price": 346.41,
+      "market_value": 4896.319074,
+      "unrealized_pl": -3.670931,
+      "unrealized_plpc": -0.00075,
+      "sector": "Health Care"
+    },
+    {
+      "symbol": "CRWD",
+      "qty": 19.793141056,
+      "avg_entry_price": 247.56,
+      "current_price": 245.33,
+      "market_value": 4855.851295,
+      "unrealized_pl": -44.138705,
+      "unrealized_plpc": -0.00901,
+      "sector": "Information Technology"
+    },
+    {
+      "symbol": "DUK",
+      "qty": 37.18310821,
+      "avg_entry_price": 131.78,
+      "current_price": 131.565,
+      "market_value": 4891.995632,
+      "unrealized_pl": -7.994368,
+      "unrealized_plpc": -0.00163,
+      "sector": "Utilities"
+    },
+    {
+      "symbol": "FE",
+      "qty": 104.383681295,
+      "avg_entry_price": 46.942108,
+      "current_price": 46.9,
+      "market_value": 4895.594653,
+      "unrealized_pl": -4.395388,
+      "unrealized_plpc": -0.0009,
+      "sector": "Utilities"
+    },
+    {
+      "symbol": "FRT",
+      "qty": 43.401151461,
+      "avg_entry_price": 112.9,
+      "current_price": 112.57,
+      "market_value": 4885.66762,
+      "unrealized_pl": -14.32238,
+      "unrealized_plpc": -0.00292,
+      "sector": "Real Estate"
+    },
+    {
+      "symbol": "HPQ",
+      "qty": 155.385981604,
+      "avg_entry_price": 31.534312,
+      "current_price": 31.345,
+      "market_value": 4870.573593,
+      "unrealized_pl": -29.416431,
+      "unrealized_plpc": -0.006,
+      "sector": "Information Technology"
+    },
+    {
+      "symbol": "HUM",
+      "qty": 11.407263415,
+      "avg_entry_price": 429.55,
+      "current_price": 427.28,
+      "market_value": 4874.095512,
+      "unrealized_pl": -25.894488,
+      "unrealized_plpc": -0.00528,
+      "sector": "Health Care"
+    },
+    {
+      "symbol": "INVH",
+      "qty": 177.214828209,
+      "avg_entry_price": 27.65,
+      "current_price": 27.65,
+      "market_value": 4899.99,
+      "unrealized_pl": 0.0,
+      "unrealized_plpc": 0.0,
+      "sector": "Real Estate"
+    },
+    {
+      "symbol": "MPC",
+      "qty": 13.137759069,
+      "avg_entry_price": 372.97,
+      "current_price": 370.89,
+      "market_value": 4872.663461,
+      "unrealized_pl": -27.326539,
+      "unrealized_plpc": -0.00558,
+      "sector": "Energy"
+    },
+    {
+      "symbol": "MRNA",
+      "qty": 19.425903901,
+      "avg_entry_price": 252.24,
+      "current_price": 255.55,
+      "market_value": 4964.289742,
+      "unrealized_pl": 64.299742,
+      "unrealized_plpc": 0.01312,
+      "sector": "Health Care"
+    },
+    {
+      "symbol": "O",
+      "qty": 81.449301861,
+      "avg_entry_price": 60.16,
+      "current_price": 59.945,
+      "market_value": 4882.4784,
+      "unrealized_pl": -17.5116,
+      "unrealized_plpc": -0.00357,
+      "sector": "Real Estate"
+    },
+    {
+      "symbol": "OKTA",
+      "qty": 23.134985835,
+      "avg_entry_price": 211.8,
+      "current_price": 207.27,
+      "market_value": 4795.188514,
+      "unrealized_pl": -104.801486,
+      "unrealized_plpc": -0.02139,
+      "sector": "Information Technology"
+    },
+    {
+      "symbol": "PPL",
+      "qty": 137.640168539,
+      "avg_entry_price": 35.6,
+      "current_price": 35.465,
+      "market_value": 4881.408577,
+      "unrealized_pl": -18.581423,
+      "unrealized_plpc": -0.00379,
+      "sector": "Utilities"
+    },
+    {
+      "symbol": "PSX",
+      "qty": 19.531988679,
+      "avg_entry_price": 250.87,
+      "current_price": 249.26,
+      "market_value": 4868.543498,
+      "unrealized_pl": -31.446502,
+      "unrealized_plpc": -0.00642,
+      "sector": "Energy"
+    },
+    {
+      "symbol": "STX",
+      "qty": 9.611781321,
+      "avg_entry_price": 509.79,
+      "current_price": 507.845,
+      "market_value": 4881.295085,
+      "unrealized_pl": -18.694915,
+      "unrealized_plpc": -0.00382,
+      "sector": "Information Technology"
+    },
+    {
+      "symbol": "UDR",
+      "qty": 131.306352184,
+      "avg_entry_price": 37.317235,
+      "current_price": 37.285,
+      "market_value": 4895.757341,
+      "unrealized_pl": -4.23266,
+      "unrealized_plpc": -0.00086,
+      "sector": "Real Estate"
+    },
+    {
+      "symbol": "VEEV",
+      "qty": 17.397671198,
+      "avg_entry_price": 281.646316,
+      "current_price": 281.18,
+      "market_value": 4891.877187,
+      "unrealized_pl": -8.112813,
+      "unrealized_plpc": -0.00166,
+      "sector": "Health Care"
+    },
+    {
+      "symbol": "VLO",
+      "qty": 13.871167728,
+      "avg_entry_price": 353.25,
+      "current_price": 350.17,
+      "market_value": 4857.266803,
+      "unrealized_pl": -42.723197,
+      "unrealized_plpc": -0.00872,
+      "sector": "Energy"
+    }
+  ],
+  "orders": [
+    {
+      "symbol": "BE",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 25.116561586,
+      "filled_avg_price": 195.09,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:09.120986+00:00",
+      "filled_at": "2026-12-07T18:15:09.458895+00:00"
+    },
+    {
+      "symbol": "VLO",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 13.871167728,
+      "filled_avg_price": 353.25,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:09.054355+00:00",
+      "filled_at": "2026-12-07T18:15:10.520581+00:00"
+    },
+    {
+      "symbol": "FRT",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 43.401151461,
+      "filled_avg_price": 112.9,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.986742+00:00",
+      "filled_at": "2026-12-07T18:15:09.736637+00:00"
+    },
+    {
+      "symbol": "INVH",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 177.214828209,
+      "filled_avg_price": 27.65,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.918639+00:00",
+      "filled_at": "2026-12-07T18:15:13.376852+00:00"
+    },
+    {
+      "symbol": "UDR",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 131.306352184,
+      "filled_avg_price": 37.317235,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.856738+00:00",
+      "filled_at": "2026-12-07T18:15:10.865929+00:00"
+    },
+    {
+      "symbol": "FE",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 104.383681295,
+      "filled_avg_price": 46.942108,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.764076+00:00",
+      "filled_at": "2026-12-07T18:15:11.308650+00:00"
+    },
+    {
+      "symbol": "CRL",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 14.134462266,
+      "filled_avg_price": 346.669715,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.672108+00:00",
+      "filled_at": "2026-12-07T18:15:14.027699+00:00"
+    },
+    {
+      "symbol": "HPQ",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 155.385981604,
+      "filled_avg_price": 31.534312,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.584196+00:00",
+      "filled_at": "2026-12-07T18:15:12.042059+00:00"
+    },
+    {
+      "symbol": "CMS",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 68.569689336,
+      "filled_avg_price": 71.46,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.451723+00:00",
+      "filled_at": "2026-12-07T18:15:09.513153+00:00"
+    },
+    {
+      "symbol": "CRWD",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 19.793141056,
+      "filled_avg_price": 247.56,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.261777+00:00",
+      "filled_at": "2026-12-07T18:15:11.942758+00:00"
+    },
+    {
+      "symbol": "PPL",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 137.640168539,
+      "filled_avg_price": 35.6,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.168477+00:00",
+      "filled_at": "2026-12-07T18:15:09.685782+00:00"
+    },
+    {
+      "symbol": "PSX",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 19.531988679,
+      "filled_avg_price": 250.87,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:08.007012+00:00",
+      "filled_at": "2026-12-07T18:15:09.977525+00:00"
+    },
+    {
+      "symbol": "O",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 81.449301861,
+      "filled_avg_price": 60.16,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:07.941972+00:00",
+      "filled_at": "2026-12-07T18:15:09.733797+00:00"
+    },
+    {
+      "symbol": "MPC",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 13.137759069,
+      "filled_avg_price": 372.97,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:07.851523+00:00",
+      "filled_at": "2026-12-07T18:15:11.233022+00:00"
+    },
+    {
+      "symbol": "STX",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 9.611781321,
+      "filled_avg_price": 509.79,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:07.759103+00:00",
+      "filled_at": "2026-12-07T18:15:09.431283+00:00"
+    },
+    {
+      "symbol": "VEEV",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 17.397671198,
+      "filled_avg_price": 281.646316,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:07.674280+00:00",
+      "filled_at": "2026-12-07T18:15:10.697150+00:00"
+    },
+    {
+      "symbol": "OKTA",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 23.134985835,
+      "filled_avg_price": 211.8,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:07.497721+00:00",
+      "filled_at": "2026-12-07T18:15:08.442355+00:00"
+    },
+    {
+      "symbol": "HUM",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 11.407263415,
+      "filled_avg_price": 429.55,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:07.316542+00:00",
+      "filled_at": "2026-12-07T18:15:11.442848+00:00"
+    },
+    {
+      "symbol": "DUK",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 37.18310821,
+      "filled_avg_price": 131.78,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:07.227673+00:00",
+      "filled_at": "2026-12-07T18:15:10.265933+00:00"
+    },
+    {
+      "symbol": "MRNA",
+      "side": "buy",
+      "notional": 4900.0,
+      "qty": null,
+      "filled_qty": 19.425903901,
+      "filled_avg_price": 252.24,
+      "status": "filled",
+      "submitted_at": "2026-12-07T18:15:07.145149+00:00",
+      "filled_at": "2026-12-07T18:15:08.892660+00:00"
+    }
+  ]
+}
