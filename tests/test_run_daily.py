@@ -140,3 +140,13 @@ def test_all_new_options_live(prices, tmp_project):
     values = pd.Series(broker.positions())
     assert len(values) == 20 and values.max() / values.min() > 1.2   # nicht mehr gleich gewichtet
     assert not any(e in values.index for e in SECTOR_ETFS)           # ETFs werden nie gekauft
+
+
+def test_chart_after_two_days(prices, tmp_project):
+    from bot.chart import performance_svg
+    log = pd.DataFrame({"date": ["2026-12-04", "2026-12-07", "2026-12-08"],
+                        "equity": [100000, 101000, 99500], "benchmark": [700, 707, 700]})
+    svg = performance_svg(log)
+    assert svg.startswith("<svg") and "ML Bot" in svg and "SPY (S&amp;P 500)" in svg
+    assert "+1,0 %" not in svg and "−0,5 %" in svg and "±" not in svg
+    assert performance_svg(log.iloc[:1]) is None          # ein Tag reicht noch nicht

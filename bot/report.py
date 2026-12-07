@@ -71,6 +71,10 @@ def write_status_report(
             spy_ret = benchmark_price / state.start_benchmark - 1
             perf += f"* SPY im gleichen Zeitraum: **{spy_ret:+.2%}**\n"
 
+    chart = ""
+    if (config.REPORT_DIR / "performance.svg").exists():
+        chart = "\n![Depotwert gegen SPY, beide starten bei 100](performance.svg)\n"
+
     if positions:
         pos = pd.DataFrame({"Wert ($)": pd.Series(positions)})
         pos["Anteil"] = (pos["Wert ($)"] / equity).map(lambda v: f"{v:.1%}")
@@ -119,7 +123,7 @@ _Letzter Lauf: {now}_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 * Depotwert: **{equity:,.2f} $**
 * Davon Bargeld: {cash:,.2f} $
-{perf}
+{perf}{chart}
 ## Hinweise zu diesem Lauf
 
 {notes_text}

@@ -32,6 +32,7 @@ from . import model as ml
 from .broker import AlpacaPaperBroker
 from . import config, live_ic
 from .config import SETTINGS, Settings
+from .chart import write_performance_chart
 from .data import PriceData, load_prices, today_ny
 from .features import SECTOR_ETFS, assign_sectors, build_features, feature_columns, latest_features
 from .portfolio import filter_candidates, plan_orders, select_portfolio, target_weights
@@ -188,7 +189,11 @@ def run(
         state.start_date, state.start_equity, state.start_benchmark = last_day, account.equity, bench_close
 
     if not dry_run:
-        update_equity_log(last_day, account.last_equity, bench_close)
+        equity_log = update_equity_log(last_day, account.last_equity, bench_close)
+        try:  # Diagramm ist nur Anzeige: Fehler dürfen den Lauf nicht stören
+            write_performance_chart(equity_log, config.REPORT_DIR / "performance.svg")
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Diagramm konnte nicht erstellt werden: %s", exc)
         append_trades(today.isoformat(), results)
         state.last_run = today.isoformat()
         save_state(state)
