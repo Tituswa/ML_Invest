@@ -22,13 +22,14 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: backtest
-  cancel-in-progress: false
-
 jobs:
   backtest:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[backtest')
+    # Warteschlange auf Job Ebene: Commits ohne [backtest] überspringen den Job und
+    # verdrängen so keinen wartenden Backtest
+    concurrency:
+      group: backtest
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:

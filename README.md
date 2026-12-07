@@ -80,8 +80,20 @@ Dieser Workflow liest nur, er kauft und verkauft nichts.
 
 ### 5. Backtest ansehen
 
-**Actions** → **Backtest** → **Run workflow**. Das dauert etwa 10 bis 30 Minuten. Danach steht das Ergebnis in
-[`reports/backtest.md`](reports/backtest.md).
+**Actions** → **Backtest** → **Run workflow**. Das dauert etwa 5 bis 15 Minuten. Danach steht das Ergebnis in
+[`reports/backtest.md`](reports/backtest.md). Ältere Ergebnisse liegen in `reports/backtest_history/`.
+
+So arbeitet der Backtest:
+* **Damalige Indexmitglieder:** An jedem Tag zählen nur die Aktien, die damals im S&P 500 waren, auch solche,
+  die es heute nicht mehr gibt (Quelle: Datenset [fja05680/sp500](https://github.com/fja05680/sp500)).
+  Das verhindert den Survivorship Bias.
+* **11 Jahre Daten**, gehandelt wird ab etwa 2018 (die ersten 2 Jahre dienen nur dem Training).
+* **Prüfzeitraum ab 2026 bleibt ausgeblendet.** Entscheidungen fallen nur auf Basis der Jahre davor.
+  Erst ganz am Ende wird einmal mit `--reveal-holdout` nachgesehen, ob sich das Ergebnis hält.
+* **Experimente:** Jede Neuerung wird gegen die Live Einstellung (Variante A) getestet. Welche Varianten
+  gerechnet werden, steht in `experiment_variants` in `bot/backtest.py`.
+* **Automatischer Start:** Enthält eine Commit Nachricht `[backtest]` oder z.B. `[backtest:einzeln]`,
+  startet der Backtest von selbst.
 
 ## Aufbau des Projekts
 
@@ -98,6 +110,9 @@ Dieser Workflow liest nur, er kauft und verkauft nichts.
 | `bot/backtest.py` | Simulation mit historischen Daten |
 | `bot/report.py` | Berichte schreiben |
 | `bot/snapshot.py` | Depot abfragen (nur lesen) und in `reports/depot.md` speichern |
+| `bot/chart.py` | Diagramm Depotwert gegen SPY (`reports/performance.svg`) |
+| `bot/live_ic.py` | Misst live, wie gut die Rangliste zur späteren Rendite passt (`reports/live_ic.csv`) |
+| `bot/health.py` | Prüft abends, ob der Bot gelaufen ist. Probleme landen als GitHub Issue |
 | `tests/` | Automatische Tests mit künstlichen Kursdaten |
 | `.github/workflows/` | Zeitpläne für GitHub Actions |
 
@@ -136,11 +151,14 @@ python -m bot.backtest --provider yfinance --years 8
    Der Backtest vergleicht automatisch mehrere Varianten, siehe `default_variants` in `bot/backtest.py`.
 3. In `bot/features.py` ein neues Merkmal ergänzen (z.B. Rendite der letzten 10 Tage).
 4. Die Wichtigkeit der Merkmale in `models/model_info.json` ansehen: Was nutzt das Modell am meisten?
-5. Ein Diagramm aus `reports/equity_log.csv` bauen (Bot gegen SPY).
-6. Statt Gleichgewichtung die Gewichte nach Volatilität verteilen.
+5. Die neuen Optionen in `bot/config.py` ausprobieren: `feature_set`, `ensemble_horizons`, `weighting`
+   und `score_smoothing_days`. Standardmäßig sind sie aus, der Bot handelt also wie bisher.
 
 ## Gut zu wissen
 
+* **Fehlermeldungen:** Scheitert ein Lauf oder ist der Bot an einem Börsentag gar nicht gelaufen, legt GitHub
+  automatisch ein Issue an (Reiter **Issues**). Benachrichtigungen dazu stellst du unter
+  github.com → Settings → Notifications ein.
 * Der Bot verkauft alles im Papierdepot, was nicht im Zieldepot ist. Kaufe dort also nicht zusätzlich von Hand.
 * GitHub pausiert Zeitpläne in Repositories, in denen 60 Tage lang nichts passiert. Da der Bot täglich speichert,
   sollte das nicht passieren. Falls doch: unter **Actions** wieder aktivieren.
