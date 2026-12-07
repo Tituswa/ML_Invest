@@ -169,6 +169,15 @@ def experiment_variants(name: str, settings: Settings = SETTINGS) -> dict[str, S
         "branche": lambda: {LIVE: live, "B + Branchenmerkmale": replace(live, feature_set="sector")},
         "horizonte": lambda: {LIVE: live, "B + Horizonte 5/20/60": replace(live, ensemble_horizons=(5, 20, 60))},
         "gewichtung": lambda: {LIVE: live, "B + Gewichtung nach Risiko": replace(live, weighting="inverse_vol")},
+        # Alle Neuerungen einzeln gegen die Live Einstellung, in einem Lauf
+        "einzeln": lambda: {
+            LIVE: live,
+            "B + Branchenmerkmale": replace(live, feature_set="sector"),
+            "C + Horizonte 5/20/60": replace(live, ensemble_horizons=(5, 20, 60)),
+            "D + Gewichtung nach Risiko": replace(live, weighting="inverse_vol"),
+            "E + Glättung 5 Tage": replace(live, score_smoothing_days=5),
+            "F + Glättung 5 Tage, wöchentlich": replace(live, score_smoothing_days=5, backtest_rebalance_every=5),
+        },
         "glaettung": lambda: {LIVE: live,
                               "B + Glättung 5 Tage": replace(live, score_smoothing_days=5),
                               "C + Glättung 5 Tage, wöchentlich": replace(live, score_smoothing_days=5,
