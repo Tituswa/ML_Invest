@@ -61,7 +61,7 @@ def _alpaca_keys() -> tuple[str, str]:
     return key, secret
 
 
-def _load_alpaca(symbols: list[str], start: datetime, end: datetime) -> PriceData:
+def _load_alpaca(symbols: list[str], start: datetime, end: datetime, adjustment: str = "all") -> PriceData:
     from alpaca.common.exceptions import APIError
     from alpaca.data.enums import Adjustment, DataFeed
     from alpaca.data.historical import StockHistoricalDataClient
@@ -71,20 +71,40 @@ def _load_alpaca(symbols: list[str], start: datetime, end: datetime) -> PriceDat
     key, secret = _alpaca_keys()
     client = StockHistoricalDataClient(key, secret)
 
+    def request(chunk: list[str], feed: str) -> pd.DataFrame:
+        return client.get_stock_bars(StockBarsRequest(
+            symbol_or_symbols=chunk,
+            timeframe=TimeFrame.Day,
+            start=start,
+            end=end,
+            adjustment=Adjustment(adjustment),
+            feed=DataFeed(feed),
+        )).df
+
     def fetch(feed: str) -> pd.DataFrame:
-        frames = []
+        frames, skipped = [], []
         for chunk in _chunks(symbols, 100):  # in Paketen à 100 Aktien abfragen
-            request = StockBarsRequest(
-                symbol_or_symbols=chunk,
-                timeframe=TimeFrame.Day,
-                start=start,
-                end=end,
-                adjustment=Adjustment.ALL,
-                feed=DataFeed(feed),
-            )
-            df = client.get_stock_bars(request).df
+            try:
+                df = request(chunk, feed)
+            except APIError:
+                if len(chunk) == 1:
+                    raise
+                # Ein ungültiges Symbol (z.B. eine längst aufgelöste Firma) kann das
+                # ganze Paket scheitern lassen -> einzeln versuchen, Fehler überspringen
+                df_parts, failed = [], []
+                for symbol in chunk:
+                    try:
+                        df_parts.append(request([symbol], feed))
+                    except APIError:
+                        failed.append(symbol)
+                if not df_parts:
+                    raise  # alle gescheitert: Problem betrifft alles (z.B. Datenabo)
+                skipped.extend(failed)
+                df = pd.concat(df_parts)
             if not df.empty:
                 frames.append(df)
+        if skipped:
+            log.warning("Keine Kurse für %d Symbole: %s", len(skipped), ", ".join(skipped[:20]))
         if not frames:
             raise RuntimeError("Alpaca hat keine Kursdaten geliefert.")
         return pd.concat(frames)
@@ -131,6 +151,7 @@ def load_prices(
     start: datetime | pd.Timestamp,
     end: datetime | pd.Timestamp | None = None,
     provider: str = "alpaca",
+    adjustment: str = "all",
 ) -> PriceData:
     """
     Lädt Tageskurse von `start` bis (ausschließlich) `end`.
@@ -149,7 +170,7 @@ def load_prices(
     log.info("Lade Kurse für %d Symbole von %s bis %s (%s)", len(symbols), start.date(), end.date(), provider)
 
     if provider == "alpaca":
-        data = _load_alpaca(symbols, start.to_pydatetime(), end.to_pydatetime())
+        data = _load_alpaca(symbols, start.to_pydatetime(), end.to_pydatetime(), adjustment)
     elif provider == "yfinance":
         data = _load_yfinance(symbols, start.to_pydatetime(), end.to_pydatetime())
     else:

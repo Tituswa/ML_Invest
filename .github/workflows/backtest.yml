@@ -1,4 +1,5 @@
 # Backtest per Knopfdruck: Actions -> Backtest -> Run workflow
+# Läuft außerdem automatisch, wenn eine Commit Nachricht "[backtest]" enthält.
 name: Backtest
 
 on:
@@ -7,14 +8,24 @@ on:
       years:
         description: "Jahre an Kursdaten"
         default: "8"
+      universe:
+        description: "historical = damalige Indexmitglieder, current = nur heutige"
+        default: "historical"
+  push:
+    branches: [main]
 
 permissions:
   contents: write
 
+concurrency:
+  group: backtest
+  cancel-in-progress: false
+
 jobs:
   backtest:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[backtest]')
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
 
@@ -30,18 +41,20 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          YEARS: ${{ inputs.years }}
+          YEARS: ${{ inputs.years || '8' }}
+          UNIVERSE: ${{ inputs.universe || 'historical' }}
         run: |
-          python -m bot.backtest --years "$YEARS"
+          python -m bot.backtest --years "$YEARS" --universe "$UNIVERSE"
           cat reports/backtest.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Bericht speichern
         run: |
+          mkdir -p reports/backtest_history
+          cp reports/backtest.md "reports/backtest_history/$(date -u +%F)_${GITHUB_SHA::7}.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data reports/backtest.md reports/backtest_equity.csv
+          git add data reports/backtest.md reports/backtest_equity.csv reports/backtest_history
           if ! git diff --cached --quiet; then
             git commit -m "Backtest $(date -u +%F)"
-            git pull --rebase
-            git push
+            for i in 1 2 3 4; do git pull --rebase && git push && break; sleep $((i * 5)); done
           fi

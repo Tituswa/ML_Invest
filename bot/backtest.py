@@ -21,8 +21,14 @@ Verglichen wird außerdem mit:
 
 Starten:  python -m bot.backtest --provider alpaca --years 8
 
+Universum: Standardmäßig gilt an jedem Tag die damalige Zusammensetzung des
+S&P 500 (aus der Liste der Indexänderungen bei Wikipedia). Ohne diese
+Korrektur würden nur die heutigen Mitglieder getestet, also nur Firmen, die
+es "geschafft" haben (Survivorship Bias). Mit --universe current lässt sich
+der alte Stand zum Vergleich rechnen.
+
 Wichtige Einschränkungen (stehen auch im Bericht):
-  * Survivorship Bias, siehe universe.py
+  * Für Aktien, die nicht mehr existieren, fehlen teils Kurse (Abdeckung im Bericht)
   * Gehandelt wird im Backtest zum Schlusskurs des Signaltages. Live wird
     erst am nächsten Handelstag gekauft. Kleine Abweichungen sind normal.
   * Ein guter Backtest ist KEIN Beweis, dass es in Zukunft funktioniert.
@@ -56,6 +62,7 @@ class BacktestResult:
     n_retrains: int
     variants: dict[str, Settings]  # Einstellungen je Variante
     ic: pd.DataFrame | None = None  # Vorhersagequalität je Messtag und Lernziel
+    universe_note: str = "Nur heutige Indexmitglieder (Survivorship Bias)"
 
     @property
     def equity(self) -> pd.DataFrame:
@@ -129,6 +136,7 @@ def run_backtest(
     settings: Settings = SETTINGS,
     sectors: dict[str, str] | None = None,
     variants: dict[str, Settings] | None = None,
+    membership: pd.DataFrame | None = None,
 ) -> BacktestResult:
     """
     Rechnet eine oder mehrere Varianten gleichzeitig.
@@ -140,6 +148,10 @@ def run_backtest(
 
     Zusätzlich wird die Vorhersagequalität (IC) gemessen: Wie gut passt die
     Rangliste des Modells zur tatsächlichen Rendite der folgenden Wochen?
+
+    membership: optional Tabelle (Tage x Aktien), True = Aktie war an diesem Tag
+    im Index. Dann wird an jedem Tag nur unter den damaligen Mitgliedern
+    trainiert, ausgewählt und verglichen.
     """
     variants = variants or {"ML Depot": settings}
     bench = settings.benchmark
@@ -147,9 +159,9 @@ def run_backtest(
     close = prices.close.drop(columns=[bench], errors="ignore")
     volume = prices.volume.drop(columns=[bench], errors="ignore")
 
-    X = build_features(close, volume)
+    X = build_features(close, volume, mask=membership)
     targets = sorted({v.target for v in variants.values()})
-    data = {t: X.join(build_target(close, horizon, t), how="left") for t in targets}
+    data = {t: X.join(build_target(close, horizon, t, mask=membership), how="left") for t in targets}
     dates = X.index.get_level_values("date").unique().sort_values()
     daily_ret = close.pct_change(fill_method=None)
     future_ret = close.shift(-horizon) / close - 1   # nur für die IC Messung, nie fürs Training
@@ -231,7 +243,13 @@ def run_backtest(
     result = pd.DataFrame({name: pd.Series(dict(b.returns)) for name, b in books.items()})
     if bench in prices.close.columns:
         result["SPY"] = prices.close[bench].pct_change(fill_method=None).reindex(result.index)
-    result["Alle gleich"] = daily_ret.mean(axis=1).reindex(result.index)
+    if membership is not None:
+        # Nur Aktien, die am Vortag im Index waren (so wie ein Indexfonds)
+        member_yesterday = (membership.reindex(index=daily_ret.index, columns=daily_ret.columns)
+                            .fillna(False).astype(bool).shift(1, fill_value=False))
+        result["Alle gleich"] = daily_ret.where(member_yesterday).mean(axis=1).reindex(result.index)
+    else:
+        result["Alle gleich"] = daily_ret.mean(axis=1).reindex(result.index)
     if vol_cut:
         # Fairer Vergleich für Varianten mit Vola Grenze: gleiche Auswahl, aber ohne Modell
         calm = (X["vol_63"].unstack("symbol") <= 1 - vol_cut)
@@ -318,29 +336,52 @@ tatsächlichen Rendite der folgenden {settings.horizon_days} Handelstage passt. 
 * *Umsatz p.a.* = wie oft das Depot pro Jahr rechnerisch komplett ausgetauscht wird (100 % = einmal).
 * Die Wirkung einer Grenze siehst du im Vergleich mit Variante 2, weil sich nur die Grenze unterscheidet.
 
-**Einschränkungen:** Survivorship Bias (nur heutige Indexmitglieder), Handel zum Schlusskurs,
-keine Steuern. Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft.
+**Universum:** {result.universe_note}
+
+**Einschränkungen:** Handel zum Schlusskurs, keine Steuern. Aktien, die den Index verlassen haben,
+haben keine Branche (zählen nicht zur Branchengrenze). Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft.
 """
     (config.REPORT_DIR / "backtest.md").write_text(text, encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> None:
-    from .universe import load_sp500_sectors, load_sp500_tickers
+    from .universe import (historical_symbols, load_sp500_changes, load_sp500_sectors,
+                           load_sp500_tickers, membership_mask)
 
     parser = argparse.ArgumentParser(description="Backtest der ML Strategie")
     parser.add_argument("--provider", default="alpaca", choices=["alpaca", "yfinance"])
     parser.add_argument("--years", type=int, default=8, help="Jahre an Kursdaten")
+    parser.add_argument("--universe", default="historical", choices=["historical", "current"],
+                        help="historical = damalige Indexmitglieder (Standard), current = nur heutige")
     parser.add_argument("--only-current", action="store_true",
                         help="Nur die aktuelle Einstellung testen statt aller Varianten")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    symbols = load_sp500_tickers() + [SETTINGS.benchmark]
+    current = load_sp500_tickers()
     start = today_ny() - pd.DateOffset(years=args.years)
-    prices = load_prices(symbols, start=start, provider=args.provider)
+    membership, note = None, "Nur heutige Indexmitglieder (Survivorship Bias: Firmen, die herausgefallen sind, fehlen)"
+    symbols = current
+    if args.universe == "historical":
+        changes = load_sp500_changes()
+        symbols = historical_symbols(current, changes, since=start)
+    prices = load_prices(symbols + [SETTINGS.benchmark], start=start, provider=args.provider)
+    if args.universe == "historical":
+        stocks = prices.close.drop(columns=[SETTINGS.benchmark], errors="ignore")
+        full = membership_mask(stocks.index, current, changes)
+        membership = full.reindex(columns=stocks.columns, fill_value=False)
+        # Abdeckung: Anteil der Tage, an denen ein Mitglied auch einen Kurs hat
+        coverage = stocks.notna().reindex(columns=full.columns, fill_value=False)[full].sum().sum() / full.sum().sum()
+        missing = sorted(set(full.columns[full.any()]) - set(stocks.columns[stocks.notna().any()]))
+        note = (f"Damalige Zusammensetzung des S&P 500 an jedem Tag ({len(symbols)} Aktien insgesamt, "
+                f"{len(changes[changes['date'] >= start])} Indexänderungen). Kursabdeckung: {coverage:.1%} "
+                f"der Mitgliedstage. Ohne Kurse: {len(missing)} Aktien"
+                + (f" (z.B. {', '.join(missing[:15])})" if missing else "") + ".")
+        log.info(note)
 
     variants = None if args.only_current else default_variants()
-    result = run_backtest(prices, sectors=load_sp500_sectors(), variants=variants)
+    result = run_backtest(prices, sectors=load_sp500_sectors(), variants=variants, membership=membership)
+    result.universe_note = note
     write_report(result)
     print(result.metrics().round(3).to_string())
 

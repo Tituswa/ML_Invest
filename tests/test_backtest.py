@@ -46,3 +46,19 @@ def test_all_variants_in_one_run(prices, tmp_project):
     name = "5 Neues Ziel + Vola Grenze"
     alone = run_backtest(prices, settings, sectors=sectors, variants={name: variants[name]})
     pd.testing.assert_series_equal(alone.returns[name], result.returns[name])
+
+
+def test_backtest_only_uses_members(prices, tmp_project):
+    """Aktien außerhalb des Index dürfen nie gekauft werden und nicht in 'Alle gleich' zählen."""
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300, backtest_retrain_every=126)
+    close = prices.close.drop(columns=["SPY"])
+    membership = pd.DataFrame(True, index=close.index, columns=close.columns)
+    membership.loc[:, ["S00", "S01", "S02", "S03", "S04"]] = False      # nie Mitglied
+    membership.loc[close.index[600]:, "S05"] = False                       # fliegt später raus
+    # S00 bis S04 steigen absurd stark: würden sie zählen, wäre "Alle gleich" riesig
+    boosted = prices.close.copy()
+    boosted[["S00", "S01", "S02", "S03", "S04"]] *= np.exp(np.arange(len(boosted)) * 0.05)[:, None]
+    from bot.data import PriceData
+    result = run_backtest(PriceData(boosted, prices.volume), settings, membership=membership)
+    assert result.metrics().loc["Alle gleich", "Rendite p.a."] < 1.0
+    assert result.metrics().loc["ML Depot", "Rendite p.a."] < 1.0

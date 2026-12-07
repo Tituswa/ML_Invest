@@ -79,9 +79,21 @@ def _to_long(wide: pd.DataFrame, name: str) -> pd.Series:
     return series
 
 
-def build_features(close: pd.DataFrame, volume: pd.DataFrame) -> pd.DataFrame:
+def _apply_mask(wide: pd.DataFrame, mask: pd.DataFrame | None) -> pd.DataFrame:
+    """Nur Aktien behalten, die an diesem Tag zum Universum gehörten (sonst NaN)."""
+    if mask is None:
+        return wide
+    m = mask.reindex(index=wide.index, columns=wide.columns).fillna(False).astype(bool)
+    return wide.where(m)
+
+
+def build_features(close: pd.DataFrame, volume: pd.DataFrame, mask: pd.DataFrame | None = None) -> pd.DataFrame:
     """
     Berechnet alle Merkmale als Ränge (0 bis 1) pro Tag.
+
+    mask: optional Tabelle (Tage x Aktien) mit True = Aktie war an diesem Tag im
+          Index. Dann werden nur diese Aktien gerankt und zurückgegeben. Die
+          Kurse davor werden trotzdem für die Berechnung genutzt (z.B. Momentum).
 
     Rückgabe: DataFrame mit Index (date, symbol) und den Spalten FEATURE_COLUMNS.
     Zeilen, bei denen ein Merkmal fehlt (z.B. zu kurze Historie), werden entfernt.
@@ -89,7 +101,7 @@ def build_features(close: pd.DataFrame, volume: pd.DataFrame) -> pd.DataFrame:
     raw = _raw_features(close, volume)
     parts = []
     for name in FEATURE_COLUMNS:
-        wide = raw[name].replace([np.inf, -np.inf], np.nan)
+        wide = _apply_mask(raw[name].replace([np.inf, -np.inf], np.nan), mask)
         ranked = wide.rank(axis=1, pct=True)  # Rang innerhalb des Tages
         parts.append(_to_long(ranked, name))
     features = pd.concat(parts, axis=1, join="inner")
@@ -102,7 +114,8 @@ TARGET_KINDS = {
 }
 
 
-def build_target(close: pd.DataFrame, horizon: int, kind: str = "return") -> pd.Series:
+def build_target(close: pd.DataFrame, horizon: int, kind: str = "return",
+                 mask: pd.DataFrame | None = None) -> pd.Series:
     """
     Zielgröße: Wie gut lief die Aktie in den NÄCHSTEN `horizon` Handelstagen
     im Vergleich zu allen anderen? (Rang 0 bis 1)
@@ -125,7 +138,8 @@ def build_target(close: pd.DataFrame, horizon: int, kind: str = "return") -> pd.
     if kind == "risk_adjusted":
         past_vol = close.pct_change(fill_method=None).rolling(63).std()
         future_return = future_return / past_vol.replace(0, np.nan)
-    ranked = future_return.replace([np.inf, -np.inf], np.nan).rank(axis=1, pct=True)
+    future_return = _apply_mask(future_return.replace([np.inf, -np.inf], np.nan), mask)
+    ranked = future_return.rank(axis=1, pct=True)
     return _to_long(ranked, "target")
 
 
