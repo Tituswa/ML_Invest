@@ -92,3 +92,17 @@ def test_target_change_forces_retrain(prices, tmp_project):
     new = replace(settings, target="risk_adjusted")
     out = run(broker, make_loader(prices), universe, date.fromordinal(today.toordinal() + 1), new)
     assert out["retrained"] and ml.saved_target() == "risk_adjusted"
+
+
+def test_second_run_same_day_trades_nothing(prices, tmp_project):
+    """Reserveläufe am selben Tag dürfen nicht noch einmal kaufen."""
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10)
+    broker = SimulatedBroker(cash=100_000, prices=prices.close.iloc[-1].to_dict())
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    today = prices.close.index[-1].date()
+    first = run(broker, make_loader(prices), universe, today, settings)
+    positions_after_first = broker.positions()
+    second = run(broker, make_loader(prices), universe, today, settings)
+    assert first["rebalanced"] and first["orders"]
+    assert not second["rebalanced"] and not second["retrained"] and second["orders"] == []
+    assert broker.positions() == positions_after_first

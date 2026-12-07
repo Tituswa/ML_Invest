@@ -1,11 +1,23 @@
 # Täglicher Lauf des Bots an jedem Werktag.
-# 15:35 UTC ist vormittags in New York (10:35 Uhr im Winter, 11:35 Uhr im Sommer),
-# die Börse ist dann sicher geöffnet. An Feiertagen beendet sich der Bot selbst.
+#
+# GitHub startet geplante Läufe nur "nach bestem Bemühen": bei hoher Auslastung
+# kommen sie verspätet oder fallen ganz aus. Deshalb gibt es drei Startzeiten.
+# Der erste Lauf des Tages handelt, die weiteren merken anhand von state/state.json,
+# dass heute schon alles erledigt ist, und protokollieren nur den Depotwert.
+#
+#   15:35 UTC = 16:35 Uhr deutsche Winterzeit / 10:35 Uhr New York (Winter)
+#   17:35 UTC = 18:35 Uhr deutsche Winterzeit (Reserve)
+#   18:50 UTC = 19:50 Uhr deutsche Winterzeit (Reserve)
+#
+# Alle Zeiten liegen auch im Sommer in den Handelszeiten (Börsenschluss dann 20:00 UTC).
+# An Feiertagen beendet sich der Bot selbst.
 name: Täglicher Lauf
 
 on:
   schedule:
     - cron: "35 15 * * 1-5"
+    - cron: "35 17 * * 1-5"
+    - cron: "50 18 * * 1-5"
   workflow_dispatch:
     inputs:
       dry_run:

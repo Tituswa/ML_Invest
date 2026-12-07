@@ -67,7 +67,9 @@ Die Schlüssel gehören **niemals** direkt in den Code. Stattdessen:
 
 ### 4. Bot scharf schalten
 
-Ab jetzt läuft der Bot automatisch an jedem Werktag um 15:35 UTC (vormittags in New York).
+Ab jetzt läuft der Bot automatisch an jedem Werktag um 15:35 UTC (16:35 Uhr deutscher Winterzeit).
+GitHub lässt geplante Läufe bei hoher Auslastung manchmal ausfallen. Deshalb gibt es zwei Reservezeiten
+(17:35 und 18:50 UTC). Sie handeln nur, wenn der erste Lauf des Tages ausgefallen ist.
 Du kannst den ersten echten Lauf auch sofort starten: **Run workflow** mit **Probelauf** abgehakt.
 
 Den aktuellen Stand findest du immer in [`reports/README.md`](reports/README.md).
