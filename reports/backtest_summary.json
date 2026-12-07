@@ -16,6 +16,34 @@
       "Sharpe Ratio": 0.6359,
       "Max. Verlust (Drawdown)": -0.3406
     },
+    "C + Horizonte 5/20/60": {
+      "Gesamtrendite": 0.9018,
+      "Rendite p.a.": 0.0966,
+      "Volatilität p.a.": 0.1621,
+      "Sharpe Ratio": 0.6504,
+      "Max. Verlust (Drawdown)": -0.3761
+    },
+    "D + Gewichtung nach Risiko": {
+      "Gesamtrendite": 1.1366,
+      "Rendite p.a.": 0.115,
+      "Volatilität p.a.": 0.161,
+      "Sharpe Ratio": 0.7572,
+      "Max. Verlust (Drawdown)": -0.3579
+    },
+    "E + Glättung 5 Tage": {
+      "Gesamtrendite": 0.7886,
+      "Rendite p.a.": 0.087,
+      "Volatilität p.a.": 0.167,
+      "Sharpe Ratio": 0.5834,
+      "Max. Verlust (Drawdown)": -0.3973
+    },
+    "F + Glättung 5 Tage, wöchentlich": {
+      "Gesamtrendite": 0.7148,
+      "Rendite p.a.": 0.0804,
+      "Volatilität p.a.": 0.1692,
+      "Sharpe Ratio": 0.5422,
+      "Max. Verlust (Drawdown)": -0.3997
+    },
     "SPY": {
       "Gesamtrendite": 2.0043,
       "Rendite p.a.": 0.1709,
@@ -40,24 +68,86 @@
   },
   "turnover_per_rebalance": {
     "A Live Einstellung": 0.7495,
-    "B + Branchenmerkmale": 0.863
+    "B + Branchenmerkmale": 0.863,
+    "C + Horizonte 5/20/60": 0.6773,
+    "D + Gewichtung nach Risiko": 0.7469,
+    "E + Glättung 5 Tage": 0.7078,
+    "F + Glättung 5 Tage, wöchentlich": 0.445
   },
   "variants": {
     "A Live Einstellung": {
       "target": "risk_adjusted",
-      "feature_set": "base"
+      "feature_set": "base",
+      "horizons": [
+        20
+      ],
+      "weighting": "equal",
+      "smoothing": 1,
+      "rebalance_every": 10
     },
     "B + Branchenmerkmale": {
       "target": "risk_adjusted",
-      "feature_set": "sector"
+      "feature_set": "sector",
+      "horizons": [
+        20
+      ],
+      "weighting": "equal",
+      "smoothing": 1,
+      "rebalance_every": 10
+    },
+    "C + Horizonte 5/20/60": {
+      "target": "risk_adjusted",
+      "feature_set": "base",
+      "horizons": [
+        5,
+        20,
+        60
+      ],
+      "weighting": "equal",
+      "smoothing": 1,
+      "rebalance_every": 10
+    },
+    "D + Gewichtung nach Risiko": {
+      "target": "risk_adjusted",
+      "feature_set": "base",
+      "horizons": [
+        20
+      ],
+      "weighting": "inverse_vol",
+      "smoothing": 1,
+      "rebalance_every": 10
+    },
+    "E + Glättung 5 Tage": {
+      "target": "risk_adjusted",
+      "feature_set": "base",
+      "horizons": [
+        20
+      ],
+      "weighting": "equal",
+      "smoothing": 5,
+      "rebalance_every": 10
+    },
+    "F + Glättung 5 Tage, wöchentlich": {
+      "target": "risk_adjusted",
+      "feature_set": "base",
+      "horizons": [
+        20
+      ],
+      "weighting": "equal",
+      "smoothing": 5,
+      "rebalance_every": 5
     }
   },
   "ic": {
     "Rendite je Risiko": -0.0099,
-    "Rendite je Risiko, Kurs + Branchenmerkmale": -0.0042
+    "Rendite je Risiko, Horizonte 5/20/60": -0.013,
+    "Rendite je Risiko, Kurs + Branchenmerkmale": -0.0042,
+    "Rendite je Risiko, geglättet 5 Tage": -0.0098
   },
   "ic_positive_share": {
     "Rendite je Risiko": 0.5115,
-    "Rendite je Risiko, Kurs + Branchenmerkmale": 0.4885
+    "Rendite je Risiko, Horizonte 5/20/60": 0.5115,
+    "Rendite je Risiko, Kurs + Branchenmerkmale": 0.4885,
+    "Rendite je Risiko, geglättet 5 Tage": 0.5172
   }
 }
