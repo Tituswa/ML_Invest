@@ -44,6 +44,12 @@ class AlpacaPaperBroker:
     def market_is_open(self) -> bool:
         return bool(self.client.get_clock().is_open)
 
+    def was_trading_day(self, day) -> bool:
+        """War `day` ein Börsentag (kein Wochenende, kein Feiertag)?"""
+        from alpaca.trading.requests import GetCalendarRequest
+        days = self.client.get_calendar(GetCalendarRequest(start=day, end=day))
+        return any(str(d.date)[:10] == str(day) for d in days)
+
     def account(self) -> AccountInfo:
         acc = self.client.get_account()
         if acc.trading_blocked:
@@ -216,6 +222,9 @@ class SimulatedBroker:
     is_open: bool = True
 
     def market_is_open(self) -> bool:
+        return self.is_open
+
+    def was_trading_day(self, day) -> bool:
         return self.is_open
 
     def positions(self) -> dict[str, float]:

@@ -3,5 +3,6 @@
   "start_equity": 99986.4,
   "start_benchmark": 728.08,
   "last_train": "2026-12-07",
-  "last_rebalance": "2026-12-07"
+  "last_rebalance": "2026-12-07",
+  "last_run": "2026-12-07"
 }

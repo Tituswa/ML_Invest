@@ -22,6 +22,7 @@ class BotState:
     start_benchmark: float | None = None  # SPY Kurs beim ersten Lauf
     last_train: str | None = None       # letztes Training (ISO Datum)
     last_rebalance: str | None = None   # letzte Umschichtung (ISO Datum)
+    last_run: str | None = None         # letzter erfolgreicher Lauf an einem Börsentag
 
     @staticmethod
     def days_since(iso_day: str | None, today: date) -> float:

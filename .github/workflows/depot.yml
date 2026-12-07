@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   # Nie zwei Bot Läufe gleichzeitig (sie schreiben beide ins Repository).
@@ -45,6 +46,28 @@ jobs:
           python -m bot.snapshot
           cat reports/depot.md >> "$GITHUB_STEP_SUMMARY"
 
+      # Schritt 10: Ist der Bot heute gelaufen? Wenn nicht, GitHub Issue anlegen.
+      # Darf den Workflow nie scheitern lassen, deshalb "|| true".
+      - name: Gesundheitscheck
+        if: github.event_name == 'schedule'   # nur abends nach Börsenschluss, nicht bei manuellen Abfragen
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python -m bot.health > health.txt || echo "Gesundheitscheck selbst fehlgeschlagen, siehe $RUN_URL" > health.txt
+          if [ -s health.txt ]; then
+            cat health.txt
+            TITLE="Bot Problem am $(date -u +%F)"
+            if [ "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq length)" = "0" ]; then
+              gh issue create --title "$TITLE" --body-file health.txt || true
+            fi
+          else
+            echo "Alles in Ordnung."
+          fi
+          rm -f health.txt
+
       - name: Ergebnis im Repository speichern
         run: |
           git config user.name "github-actions[bot]"
@@ -56,4 +79,22 @@ jobs:
             git commit -m "Depot Abfrage $(date -u +%F)"
             git pull --rebase
             git push
+          fi
+
+      # Schritt 10: Bei einem Fehler ein GitHub Issue anlegen (höchstens eines pro Tag)
+      - name: Fehler als GitHub Issue melden
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Depot Abfrage fehlgeschlagen am $(date -u +%F)"
+          if [ "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq length)" = "0" ]; then
+            gh issue create --title "$TITLE" --body "Die abendliche Depot Abfrage ist mit einem Fehler abgebrochen.
+
+          Protokoll: $RUN_URL
+
+          Der Handel ist davon nicht betroffen. Das Issue kannst du schließen, sobald die nächste Abfrage klappt."
+          else
+            echo "Issue für heute existiert schon."
           fi

@@ -35,6 +35,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   # Nie zwei Bot Läufe gleichzeitig (sie schreiben beide ins Repository).
@@ -85,4 +86,22 @@ jobs:
             git commit -m "Bot Lauf $(date -u +%F)"
             git pull --rebase
             git push
+          fi
+
+      # Schritt 10: Bei einem Fehler ein GitHub Issue anlegen (höchstens eines pro Tag)
+      - name: Fehler als GitHub Issue melden
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Bot Lauf fehlgeschlagen am $(date -u +%F)"
+          if [ "$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq length)" = "0" ]; then
+            gh issue create --title "$TITLE" --body "Der tägliche Lauf ist mit einem Fehler abgebrochen.
+
+          Protokoll: $RUN_URL
+
+          Falls ein späterer Reservelauf heute klappt, ist nichts verloren. Das Issue kannst du dann schließen."
+          else
+            echo "Issue für heute existiert schon."
           fi

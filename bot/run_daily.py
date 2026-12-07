@@ -30,7 +30,7 @@ import pandas as pd
 
 from . import model as ml
 from .broker import AlpacaPaperBroker
-from . import config
+from . import config, live_ic
 from .config import SETTINGS, Settings
 from .data import PriceData, load_prices, today_ny
 from .features import SECTOR_ETFS, assign_sectors, build_features, feature_columns, latest_features
@@ -138,6 +138,13 @@ def run(
         all_scores = ml.combined_scores(boosters, features, settings.score_smoothing_days)
         scores = all_scores.reindex(X_latest.index).dropna().sort_values(ascending=False)
         top_scores = scores
+        live_ic_note = None
+        if not dry_run:
+            try:  # nur Auswertung: darf den Handel nie stören
+                live_ic.record_scores(today.isoformat(), all_scores)
+                live_ic_note = live_ic.summary_text(live_ic.update_live_ic(stocks.close, settings.horizon_days))
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Live IC konnte nicht berechnet werden: %s", exc)
 
         positions = broker.positions()
         chosen = select_portfolio(scores, positions.keys(), settings.top_n, settings.keep_rank,
@@ -162,6 +169,8 @@ def run(
             results = broker.execute(orders)
             state.last_rebalance = today.isoformat()
         notes.append(f"Umschichtung: {len(orders)} Orders, Zieldepot mit {len(chosen)} Aktien.")
+        if live_ic_note:
+            notes.append(live_ic_note)
     else:
         notes.append(f"Keine Umschichtung fällig (Rhythmus: alle {settings.rebalance_every_days} Tage).")
 
@@ -181,6 +190,7 @@ def run(
     if not dry_run:
         update_equity_log(last_day, account.last_equity, bench_close)
         append_trades(today.isoformat(), results)
+        state.last_run = today.isoformat()
         save_state(state)
 
     write_status_report(state, account.equity, account.cash, broker.positions(), bench_close,
