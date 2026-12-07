@@ -53,6 +53,8 @@ class Settings:
                                 # Der Backtest vergleicht immer beide, egal was hier steht.
 
     # Zeitplan
+    feature_set: str = "base"   # "base" = 12 Kursmerkmale, "sector" = zusätzlich 6 Merkmale im
+                                # Vergleich zur eigenen Branche (Backtest Schritt 3)
     rebalance_every_days: int = 14  # Depot wird alle 2 Wochen umgeschichtet
     retrain_every_days: int = 30    # Modell wird etwa einmal im Monat neu trainiert
 

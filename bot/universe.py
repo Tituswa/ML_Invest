@@ -152,6 +152,9 @@ def load_sp500_history(refresh: bool = False) -> pd.DataFrame:
 
 def historical_symbols(history: pd.DataFrame, since: pd.Timestamp) -> list[str]:
     """Alle Aktien, die seit `since` irgendwann im Index waren."""
+    since = pd.Timestamp(since)
+    if since.tzinfo is not None:
+        since = since.tz_localize(None)
     relevant = history[history["date"] >= since]
     before = history[history["date"] < since].tail(1)  # Stand zu Beginn des Zeitraums
     return sorted(set().union(*pd.concat([before, relevant])["symbols"]))

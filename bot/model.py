@@ -24,7 +24,7 @@ import lightgbm as lgb
 import pandas as pd
 
 from . import config
-from .features import FEATURE_COLUMNS, build_features, build_target
+from .features import build_features, build_target
 
 log = logging.getLogger(__name__)
 
@@ -47,26 +47,27 @@ NUM_TREES = 300
 
 
 def make_training_data(
-    close: pd.DataFrame, volume: pd.DataFrame, horizon: int, target: str = "return"
+    close: pd.DataFrame, volume: pd.DataFrame, horizon: int, target: str = "return",
+    sectors: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Merkmale (X) und Zielgröße (y) zusammenführen. Nur Zeilen, bei denen beides existiert."""
-    X = build_features(close, volume)
+    X = build_features(close, volume, sectors=sectors)
     y = build_target(close, horizon, target)
     data = X.join(y, how="inner").dropna()
-    return data[FEATURE_COLUMNS], data["target"]
+    return data[list(X.columns)], data["target"]
 
 
 def train(X: pd.DataFrame, y: pd.Series) -> lgb.Booster:
     """Trainiert ein neues Modell und gibt es zurück."""
     if len(X) < 1000:
         raise ValueError(f"Zu wenige Trainingsdaten ({len(X)} Zeilen).")
-    dataset = lgb.Dataset(X[FEATURE_COLUMNS], label=y)
+    dataset = lgb.Dataset(X, label=y)  # alle Spalten von X sind Merkmale
     return lgb.train(MODEL_PARAMS, dataset, num_boost_round=NUM_TREES)
 
 
 def predict(booster: lgb.Booster, X: pd.DataFrame) -> pd.Series:
-    """Punktzahl je Zeile von X (höher = besser)."""
-    scores = booster.predict(X[FEATURE_COLUMNS])
+    """Punktzahl je Zeile von X (höher = besser). Nutzt genau die Merkmale aus dem Training."""
+    scores = booster.predict(X[booster.feature_name()])
     return pd.Series(scores, index=X.index, name="score")
 
 
@@ -84,12 +85,19 @@ def save(booster: lgb.Booster, info: dict, model_file: Path | None = None, info_
     booster.save_model(str(model_file))
     info = {
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "features": FEATURE_COLUMNS,
+        "features": booster.feature_name(),
         "feature_importance": feature_importance(booster).to_dict(),
         **info,
     }
     info_file.write_text(json.dumps(info, indent=2, ensure_ascii=False))
     log.info("Modell gespeichert: %s", model_file)
+
+
+def saved_features() -> list[str] | None:
+    """Mit welchen Merkmalen wurde das gespeicherte Modell trainiert?"""
+    if not config.MODEL_INFO_FILE.exists():
+        return None
+    return json.loads(config.MODEL_INFO_FILE.read_text()).get("features")
 
 
 def saved_target() -> str | None:

@@ -53,7 +53,8 @@ from . import model as ml
 from . import config
 from .config import SETTINGS, Settings
 from .data import PriceData, load_prices, today_ny
-from .features import FEATURE_COLUMNS, TARGET_KINDS, build_features, build_target
+from .features import (SECTOR_ETFS, TARGET_KINDS, assign_sectors, build_features, build_target,
+                       feature_columns)
 from .portfolio import filter_candidates, select_portfolio, target_weights
 from .report import markdown_table
 
@@ -69,6 +70,7 @@ class BacktestResult:
     variants: dict[str, Settings]  # Einstellungen je Variante
     ic: pd.DataFrame | None = None  # Vorhersagequalität je Messtag und Lernziel
     universe_note: str = "Nur heutige Indexmitglieder (Survivorship Bias)"
+    sector_check: str = ""
     holdout_hidden: bool = False
 
     @property
@@ -105,9 +107,9 @@ def yearly_sharpe(returns: pd.DataFrame) -> pd.DataFrame:
 
 
 def yearly_ic(ic: pd.DataFrame) -> pd.DataFrame:
-    """Durchschnittlicher IC je Kalenderjahr und Lernziel."""
+    """Durchschnittlicher IC je Kalenderjahr und Modell."""
     years = pd.to_datetime(ic["date"]).dt.year
-    return ic.groupby(["target", years])["IC"].mean().unstack()
+    return ic.groupby(["model", years])["IC"].mean().unstack()
 
 
 def summary(result: BacktestResult) -> dict:
@@ -118,13 +120,39 @@ def summary(result: BacktestResult) -> dict:
         "end": str(result.returns.index[-1].date()),
         "metrics": {name: {k: round(float(v), 4) for k, v in row.items()} for name, row in m.iterrows()},
         "turnover_per_rebalance": {k: round(v, 4) for k, v in result.turnover.items()},
-        "variants": {name: {"target": v.target} for name, v in result.variants.items()},
+        "variants": {name: {"target": v.target, "feature_set": v.feature_set}
+                     for name, v in result.variants.items()},
     }
     if result.ic is not None and len(result.ic):
-        out["ic"] = {t: round(float(g["IC"].mean()), 4) for t, g in result.ic.groupby("target")}
+        out["ic"] = {t: round(float(g["IC"].mean()), 4) for t, g in result.ic.groupby("model")}
         out["ic_positive_share"] = {t: round(float((g["IC"].dropna() > 0).mean()), 4)
-                                    for t, g in result.ic.groupby("target")}
+                                    for t, g in result.ic.groupby("model")}
     return out
+
+
+LIVE = "A Live Einstellung"
+FEATURE_SET_NAMES = {"base": "Kursmerkmale", "sector": "Kurs + Branchenmerkmale"}
+
+
+def model_label(target: str, feature_set: str) -> str:
+    """Lesbarer Name eines Modells, z.B. 'Rendite je Risiko' oder 'Rendite je Risiko, Kurs + Branchenmerkmale'."""
+    label = TARGET_KINDS[target]
+    return label if feature_set == "base" else f"{label}, {FEATURE_SET_NAMES.get(feature_set, feature_set)}"
+
+
+def experiment_variants(name: str, settings: Settings = SETTINGS) -> dict[str, Settings]:
+    """
+    Ein Experiment vergleicht die heutige Live Einstellung (Variante A) mit
+    einer oder mehreren Neuerungen. Nur so ist klar, was die Neuerung bringt.
+    """
+    live = settings
+    experiments = {
+        "grenzen": lambda: default_variants(settings),
+        "branche": lambda: {LIVE: live, "B + Branchenmerkmale": replace(live, feature_set="sector")},
+    }
+    if name not in experiments:
+        raise ValueError(f"Unbekanntes Experiment '{name}'. Möglich: {', '.join(experiments)}")
+    return experiments[name]()
 
 
 def default_variants(settings: Settings = SETTINGS) -> dict[str, Settings]:
@@ -193,12 +221,26 @@ def run_backtest(
     variants = variants or {"ML Depot": settings}
     bench = settings.benchmark
     horizon = settings.horizon_days
-    close = prices.close.drop(columns=[bench], errors="ignore")
-    volume = prices.volume.drop(columns=[bench], errors="ignore")
+    not_stocks = [bench] + list(SECTOR_ETFS)
+    close = prices.close.drop(columns=not_stocks, errors="ignore")
+    volume = prices.volume.drop(columns=not_stocks, errors="ignore")
 
-    X = build_features(close, volume, mask=membership)
-    targets = sorted({v.target for v in variants.values()})
-    data = {t: X.join(build_target(close, horizon, t, mask=membership), how="left") for t in targets}
+    # Branchenzuordnung über die Branchen ETFs, nur wenn eine Variante sie braucht
+    sector_table = None
+    if any(v.feature_set == "sector" for v in variants.values()):
+        etfs = [e for e in SECTOR_ETFS if e in prices.close.columns]
+        if not etfs:
+            raise ValueError("Für Branchenmerkmale fehlen die Kurse der Branchen ETFs.")
+        sector_table = assign_sectors(close, prices.close[etfs])
+
+    X = build_features(close, volume, mask=membership, sectors=sector_table)
+    # Ein Modell je Kombination aus Lernziel und Merkmalssatz, Varianten teilen es sich
+    def key(v: Settings) -> tuple[str, str]:
+        return (v.target, v.feature_set)
+    keys = sorted({key(v) for v in variants.values()})
+    targets = sorted({k[0] for k in keys})
+    target_rows = {t: build_target(close, horizon, t, mask=membership) for t in targets}
+    data = {k: X[feature_columns(k[1])].join(target_rows[k[0]], how="left") for k in keys}
     dates = X.index.get_level_values("date").unique().sort_values()
     daily_ret = close.pct_change(fill_method=None)
     future_ret = close.shift(-horizon) / close - 1   # nur für die IC Messung, nie fürs Training
@@ -226,29 +268,29 @@ def run_backtest(
         # 1. Modelle (neu) trainieren, nur mit Zielwerten, die heute schon bekannt sind
         if not boosters or step % settings.backtest_retrain_every == 0:
             cutoff = dates[i - horizon]
-            for t in targets:
-                train_rows = data[t][date_level <= cutoff].dropna(subset=["target"])
-                boosters[t] = ml.train(train_rows[FEATURE_COLUMNS], train_rows["target"])
+            for k in keys:
+                train_rows = data[k][date_level <= cutoff].dropna(subset=["target"])
+                boosters[k] = ml.train(train_rows[feature_columns(k[1])], train_rows["target"])
             n_retrains += 1
             log.info("Backtest: Training %d am %s", n_retrains, today.date())
 
         X_today = None
         scores: dict[str, pd.Series] = {}
 
-        def today_scores(t: str) -> pd.Series:
+        def today_scores(k: tuple[str, str]) -> pd.Series:
             nonlocal X_today
             if X_today is None:
                 X_today = X.xs(today, level="date")
-            if t not in scores:
-                scores[t] = ml.predict(boosters[t], X_today)
-            return scores[t]
+            if k not in scores:
+                scores[k] = ml.predict(boosters[k], X_today)
+            return scores[k]
 
         # 2. Vorhersagequalität messen (alle 10 Handelstage, solange die Zukunft bekannt ist)
         if step % 10 == 0 and i + horizon < len(dates):
-            for t in targets:
-                sc = today_scores(t)
+            for k in keys:
+                sc = today_scores(k)
                 fut = future_ret.loc[today].reindex(sc.index)
-                row = {"date": today, "target": t, "IC": _rank_corr(sc, fut)}
+                row = {"date": today, "target": k[0], "model": model_label(*k), "IC": _rank_corr(sc, fut)}
                 if vol_cut:
                     calm = X_today["vol_63"] <= 1 - vol_cut
                     row["IC ruhigere Aktien"] = _rank_corr(sc[calm], fut[calm])
@@ -260,7 +302,7 @@ def run_backtest(
             # 3. Umschichten, wenn diese Variante an der Reihe ist
             cost = 0.0
             if step % s.backtest_rebalance_every == 0:
-                sc = today_scores(s.target)
+                sc = today_scores(key(s))
                 candidates = filter_candidates(X_today, close.loc[today], s.min_price, s.vol_exclude_top)
                 chosen = select_portfolio(sc.loc[candidates.index], book.weights[book.weights > 0].index,
                                           s.top_n, s.keep_rank, sectors=sectors, max_per_sector=s.max_per_sector)
@@ -295,7 +337,16 @@ def run_backtest(
         result[label] = daily_ret.where(calm_yesterday).mean(axis=1).reindex(result.index)
     turnover = {name: float(np.mean(b.turnovers)) if b.turnovers else 0.0 for name, b in books.items()}
     ic = pd.DataFrame(ic_rows) if ic_rows else None
-    return BacktestResult(result.fillna(0.0), turnover, n_retrains, variants, ic)
+    res = BacktestResult(result.fillna(0.0), turnover, n_retrains, variants, ic)
+    if sector_table is not None and sectors:
+        # Wie oft passt die ETF Zuordnung zur offiziellen Branche (am letzten Tag, nur heutige Mitglieder)?
+        last = sector_table.iloc[-1].dropna().map(SECTOR_ETFS)
+        known = [s for s in last.index if sectors.get(s) not in (None, "Unbekannt")]
+        if known:
+            hit = np.mean([last[s] == sectors[s] for s in known])
+            res.sector_check = (f"Branchenzuordnung über ETFs stimmt bei {hit:.0%} von {len(known)} "
+                                f"heutigen Mitgliedern mit der offiziellen Branche überein.")
+    return res
 
 
 def write_report(result: BacktestResult, settings: Settings = SETTINGS, name: str = "backtest") -> None:
@@ -317,7 +368,7 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS, name: st
     fmt["Umsatz p.a."] = [f"{yearly_turnover[n]:.0%}" if n in yearly_turnover else "" for n in fmt.index]
 
     variant_lines = "\n".join(
-        f"* **{name}**: Lernziel: {TARGET_KINDS[v.target]}, "
+        f"* **{name}**: Lernziel: {TARGET_KINDS[v.target]}, Merkmale: {FEATURE_SET_NAMES[v.feature_set]}, "
         f"Umschichtung alle {v.backtest_rebalance_every} Handelstage, "
         f"Branchengrenze: {v.max_per_sector or 'keine'}, "
         f"Vola Grenze: {f'oberste {v.vol_exclude_top:.0%} ausgeschlossen' if v.vol_exclude_top else 'keine'}"
@@ -328,16 +379,16 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS, name: st
     if result.ic is not None and len(result.ic):
         cols = [c for c in ["IC", "IC ruhigere Aktien"] if c in result.ic.columns]
         rows = {}
-        for t, grp in result.ic.groupby("target"):
+        for t, grp in result.ic.groupby("model"):
             row = {}
             for c in cols:
                 vals = grp[c].dropna()
                 row[f"Ø {c}"] = f"{vals.mean():+.3f}"
                 row[f"{c} > 0"] = f"{(vals > 0).mean():.0%}"
             row["Messungen"] = len(grp)
-            rows[TARGET_KINDS[t]] = row
+            rows[t] = row
         ic_df = pd.DataFrame(rows).T
-        ic_df.index.name = "Lernziel"
+        ic_df.index.name = "Modell"
         ic_text = markdown_table(ic_df)
 
     years_sharpe = yearly_sharpe(result.returns)
@@ -352,9 +403,8 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS, name: st
     year_text = markdown_table(years_fmt)
     if result.ic is not None and len(result.ic):
         yic = yearly_ic(result.ic).map(lambda v: "" if pd.isna(v) else f"{v:+.3f}")
-        yic.index = [TARGET_KINDS[t] for t in yic.index]
         yic.columns = [str(c) for c in yic.columns]
-        yic.index.name = "Lernziel"
+        yic.index.name = "Modell"
         year_text += "\n\n**IC je Jahr:**\n\n" + markdown_table(yic)
 
     start, end = result.returns.index[0].date(), result.returns.index[-1].date()
@@ -400,6 +450,7 @@ tatsächlichen Rendite der folgenden {settings.horizon_days} Handelstage passt. 
 * Die Wirkung einer Grenze siehst du im Vergleich mit Variante 2, weil sich nur die Grenze unterscheidet.
 
 **Universum:** {result.universe_note}
+{result.sector_check}
 
 **Einschränkungen:** Handel zum Schlusskurs, keine Steuern. Aktien, die den Index verlassen haben,
 haben keine Branche (zählen nicht zur Branchengrenze). Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft.
@@ -423,33 +474,38 @@ def main(argv: list[str] | None = None) -> None:
                         help="historical = damalige Indexmitglieder (Standard), current = nur heutige")
     parser.add_argument("--only-current", action="store_true",
                         help="Nur die aktuelle Einstellung testen statt aller Varianten")
+    parser.add_argument("--experiment", default="grenzen",
+                        help="Welche Varianten verglichen werden (siehe experiment_variants)")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    current = load_sp500_tickers()
-    start = today_ny() - pd.DateOffset(years=args.years)
+    variants = None if args.only_current else experiment_variants(args.experiment)
+    needs_etfs = bool(variants) and any(v.feature_set == "sector" for v in variants.values())
+    start = (today_ny() - pd.DateOffset(years=args.years)).tz_localize(None).normalize()
     membership, note = None, "Nur heutige Indexmitglieder (Survivorship Bias: Firmen, die herausgefallen sind, fehlen)"
-    symbols = current
     if args.universe == "historical":
         history = load_sp500_history()
         symbols = historical_symbols(history, since=start)
+    else:
+        symbols = load_sp500_tickers()
+    extra = [SETTINGS.benchmark] + (list(SECTOR_ETFS) if needs_etfs else [])
     end = None if args.reveal_holdout else pd.Timestamp(SETTINGS.backtest_holdout_start)
-    prices = load_prices(symbols + [SETTINGS.benchmark], start=start, end=end, provider=args.provider)
+    prices = load_prices(symbols + [e for e in extra if e not in symbols], start=start, end=end,
+                         provider=args.provider)
     if args.universe == "historical":
-        stocks = prices.close.drop(columns=[SETTINGS.benchmark], errors="ignore")
+        stocks = prices.close.drop(columns=extra, errors="ignore")
         full = membership_mask(stocks.index, history)
         membership = full.reindex(columns=stocks.columns, fill_value=False)
-        # Abdeckung: Anteil der Tage, an denen ein Mitglied auch einen Kurs hat
-        coverage = stocks.notna().reindex(columns=full.columns, fill_value=False)[full].sum().sum() / full.sum().sum()
+        # Abdeckung: Anteil der Mitgliedstage, an denen die Aktie auch einen Kurs hat
+        has_price = stocks.notna().reindex(columns=full.columns, fill_value=False)
+        coverage = (has_price & full).to_numpy().sum() / max(full.to_numpy().sum(), 1)
         missing = sorted(set(full.columns[full.any()]) - set(stocks.columns[stocks.notna().any()]))
         note = (f"Damalige Zusammensetzung des S&P 500 an jedem Tag ({len(symbols)} Aktien insgesamt, "
                 f"{int((history['date'] >= start).sum())} Indexstände, Quelle: github.com/fja05680/sp500). "
-                f"Kursabdeckung: {coverage:.1%} "
-                f"der Mitgliedstage. Ohne Kurse: {len(missing)} Aktien"
+                f"Kursabdeckung: {coverage:.1%} der Mitgliedstage. Ohne Kurse: {len(missing)} Aktien"
                 + (f" (z.B. {', '.join(missing[:15])})" if missing else "") + ".")
         log.info(note)
 
-    variants = None if args.only_current else default_variants()
     result = run_backtest(prices, sectors=load_sp500_sectors(), variants=variants, membership=membership)
     result.universe_note = note
     result.holdout_hidden = not args.reveal_holdout

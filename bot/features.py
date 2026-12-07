@@ -44,6 +44,88 @@ FEATURE_COLUMNS = [
 # So viele Handelstage Vorlauf braucht das längste Merkmal (252 Tage = 1 Jahr)
 MIN_HISTORY_DAYS = 253
 
+# Branchen ETFs (SPDR). Jede Aktie wird der Branche zugeordnet, deren ETF sich im
+# letzten Jahr am ähnlichsten bewegt hat (höchste Korrelation der Tagesrenditen).
+# Vorteil gegenüber der Wikipedia Branche: nutzt nur vergangene Kurse und klappt
+# auch für Aktien, die es heute nicht mehr im Index gibt.
+SECTOR_ETFS = {
+    "XLK": "Information Technology", "XLF": "Financials", "XLE": "Energy",
+    "XLV": "Health Care", "XLI": "Industrials", "XLY": "Consumer Discretionary",
+    "XLP": "Consumer Staples", "XLU": "Utilities", "XLB": "Materials",
+    "XLRE": "Real Estate", "XLC": "Communication Services",
+}
+
+# Zusätzliche Merkmale im Vergleich zur eigenen Branche (feature_set="sector")
+#   *_rel         Wert der Aktie minus Durchschnitt ihrer Branche an diesem Tag
+#   sector_mom_63 wie gut lief die ganze Branche in den letzten 3 Monaten
+SECTOR_FEATURE_COLUMNS = [
+    "ret_21_rel",
+    "ret_63_rel",
+    "mom_12_1_rel",
+    "vol_63_rel",
+    "dist_sma200_rel",
+    "sector_mom_63",
+]
+FEATURE_SETS = {
+    "base": FEATURE_COLUMNS,
+    "sector": FEATURE_COLUMNS + SECTOR_FEATURE_COLUMNS,
+}
+
+
+def feature_columns(feature_set: str = "base") -> list[str]:
+    if feature_set not in FEATURE_SETS:
+        raise ValueError(f"Unbekannter Merkmalssatz: {feature_set}")
+    return FEATURE_SETS[feature_set]
+
+
+def assign_sectors(close: pd.DataFrame, etf_close: pd.DataFrame, window: int = 252,
+                   every: int = 21, min_obs: int = 200) -> pd.DataFrame:
+    """
+    Branche je Aktie und Tag (Tage x Aktien, Werte = ETF Symbol oder NaN).
+
+    Alle `every` Handelstage wird neu zugeordnet, und zwar nur mit Renditen bis
+    zu diesem Tag. Die Zuordnung gilt ab dem folgenden Tag (kein Blick in die Zukunft).
+    """
+    stock_ret = close.pct_change(fill_method=None)
+    etf_ret = etf_close.pct_change(fill_method=None)
+    labels = pd.DataFrame(np.nan, index=close.index, columns=close.columns, dtype=object)
+    positions = list(range(window, len(close.index), every))
+    for n, pos in enumerate(positions):
+        win = slice(pos - window + 1, pos + 1)
+        s = stock_ret.iloc[win]
+        e = etf_ret.iloc[win]
+        s = s.loc[:, s.notna().sum() >= min_obs]
+        e = e.loc[:, e.notna().sum() >= min_obs]
+        if s.empty or e.empty:
+            continue
+        # Korrelation über standardisierte Renditen, fehlende Tage zählen als 0
+        zs = ((s - s.mean()) / s.std()).fillna(0.0)
+        ze = ((e - e.mean()) / e.std()).fillna(0.0)
+        corr = zs.T.to_numpy() @ ze.to_numpy() / (len(s) - 1)
+        best = pd.Series(e.columns[corr.argmax(axis=1)], index=s.columns)
+        start = pos + 1
+        stop = positions[n + 1] + 1 if n + 1 < len(positions) else len(close.index)
+        labels.iloc[start:stop, labels.columns.get_indexer(best.index)] = np.tile(best.to_numpy(), (stop - start, 1))
+    return labels
+
+
+def _sector_features(raw: dict[str, pd.DataFrame], sectors: pd.DataFrame,
+                     mask: pd.DataFrame | None) -> list[pd.Series]:
+    """Merkmale relativ zur eigenen Branche, als Ränge pro Tag (fehlend = 0,5 neutral)."""
+    sec = _to_long(sectors.where(sectors.notna()), "sector")
+    parts = []
+    for base in ["ret_21", "ret_63", "mom_12_1", "vol_63", "dist_sma200"]:
+        wide = _apply_mask(raw[base].replace([np.inf, -np.inf], np.nan), mask)
+        df = pd.concat([_to_long(wide, "v"), sec], axis=1, join="inner")
+        grp = df.groupby([df.index.get_level_values("date"), df["sector"]])["v"]
+        rel = (df["v"] - grp.transform("mean")).where(grp.transform("count") >= 3)
+        ranked = rel.groupby(level="date").rank(pct=True)
+        parts.append(ranked.rename(f"{base}_rel"))
+        if base == "ret_63":
+            sector_mean = grp.transform("mean").where(grp.transform("count") >= 3)
+            parts.append(sector_mean.groupby(level="date").rank(pct=True).rename("sector_mom_63"))
+    return parts
+
 
 def _rsi(close: pd.DataFrame, window: int = 14) -> pd.DataFrame:
     delta = close.diff()
@@ -87,13 +169,16 @@ def _apply_mask(wide: pd.DataFrame, mask: pd.DataFrame | None) -> pd.DataFrame:
     return wide.where(m)
 
 
-def build_features(close: pd.DataFrame, volume: pd.DataFrame, mask: pd.DataFrame | None = None) -> pd.DataFrame:
+def build_features(close: pd.DataFrame, volume: pd.DataFrame, mask: pd.DataFrame | None = None,
+                   sectors: pd.DataFrame | None = None) -> pd.DataFrame:
     """
     Berechnet alle Merkmale als Ränge (0 bis 1) pro Tag.
 
     mask: optional Tabelle (Tage x Aktien) mit True = Aktie war an diesem Tag im
           Index. Dann werden nur diese Aktien gerankt und zurückgegeben. Die
           Kurse davor werden trotzdem für die Berechnung genutzt (z.B. Momentum).
+    sectors: optional Branche je Tag und Aktie (aus assign_sectors). Dann kommen
+          die Spalten SECTOR_FEATURE_COLUMNS dazu.
 
     Rückgabe: DataFrame mit Index (date, symbol) und den Spalten FEATURE_COLUMNS.
     Zeilen, bei denen ein Merkmal fehlt (z.B. zu kurze Historie), werden entfernt.
@@ -105,7 +190,12 @@ def build_features(close: pd.DataFrame, volume: pd.DataFrame, mask: pd.DataFrame
         ranked = wide.rank(axis=1, pct=True)  # Rang innerhalb des Tages
         parts.append(_to_long(ranked, name))
     features = pd.concat(parts, axis=1, join="inner")
-    return features[FEATURE_COLUMNS].sort_index()
+    columns = FEATURE_COLUMNS
+    if sectors is not None:
+        extra = pd.concat(_sector_features(raw, sectors, mask), axis=1).reindex(features.index)
+        features = features.join(extra.fillna(0.5))
+        columns = FEATURE_COLUMNS + SECTOR_FEATURE_COLUMNS
+    return features[columns].sort_index()
 
 
 TARGET_KINDS = {

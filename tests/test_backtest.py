@@ -73,4 +73,44 @@ def test_report_has_yearly_table_and_summary(prices, tmp_project):
     text = (tmp_project / "reports" / "backtest.md").read_text()
     assert "Sharpe Ratio je Jahr" in text and "IC je Jahr" in text and "ausgeblendet" in text
     summary = json.loads((tmp_project / "reports" / "backtest_summary.json").read_text())
-    assert "Alle gleich" in summary["metrics"] and set(summary["ic"]) == {"return", "risk_adjusted"}
+    assert "Alle gleich" in summary["metrics"] and set(summary["ic"]) == {"Rendite", "Rendite je Risiko"}
+
+
+def test_backtest_main_end_to_end(prices, tmp_project, monkeypatch):
+    """Spielt `python -m bot.backtest` komplett mit Testdaten durch (ohne Internet)."""
+    import bot.backtest as bt
+    from bot import universe
+    from bot.data import PriceData
+    from bot.features import SECTOR_ETFS
+
+    stocks = [c for c in prices.close.columns if c != "SPY"]
+    raw = pd.DataFrame({"date": ["2015-01-02", "2021-06-01"],
+                        "tickers": [",".join(stocks[:35]), ",".join(stocks[5:] + ["GONE"])]})
+    monkeypatch.setattr(universe, "load_sp500_history", lambda refresh=False: universe.parse_history(raw))
+    monkeypatch.setattr(universe, "load_sp500_sectors", lambda refresh=False: {s: "Energy" for s in stocks})
+    monkeypatch.setattr(universe, "load_sp500_tickers", lambda refresh=False: stocks)
+
+    rng = np.random.default_rng(1)
+    etf = pd.DataFrame(50 * np.exp(np.cumsum(rng.normal(0, 0.01, (len(prices.close), len(SECTOR_ETFS))), axis=0)),
+                       index=prices.close.index, columns=list(SECTOR_ETFS))
+    requested = {}
+
+    def fake_load(symbols, start, end=None, provider="alpaca"):
+        requested["symbols"], requested["end"] = symbols, end
+        assert pd.Timestamp(start).tzinfo is None
+        close = prices.close.join(etf)
+        cols = [c for c in symbols if c in close.columns]          # "GONE" hat keine Kurse
+        return PriceData(close[cols], prices.volume.reindex(columns=cols).fillna(1e6))
+
+    monkeypatch.setattr(bt, "load_prices", fake_load)
+    small = replace(bt.SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300, backtest_retrain_every=126)
+    monkeypatch.setattr(bt, "SETTINGS", small)
+    monkeypatch.setattr(bt, "experiment_variants", lambda name, settings=small: {
+        bt.LIVE: small, "B + Branchenmerkmale": replace(small, feature_set="sector")})
+    bt.main(["--years", "11", "--experiment", "branche"])
+
+    assert "GONE" in requested["symbols"] and "XLK" in requested["symbols"]
+    assert requested["end"] == pd.Timestamp(small.backtest_holdout_start)
+    text = (tmp_project / "reports" / "backtest.md").read_text()
+    assert "Damalige Zusammensetzung" in text and "Ohne Kurse: 1 Aktien" in text
+    assert "B + Branchenmerkmale" in text and "Branchenzuordnung über ETFs" in text

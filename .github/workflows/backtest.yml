@@ -1,5 +1,7 @@
 # Backtest per Knopfdruck: Actions -> Backtest -> Run workflow
 # Läuft außerdem automatisch, wenn eine Commit Nachricht "[backtest]" enthält.
+# Mit "[backtest:name]" wird ein bestimmtes Experiment gerechnet (siehe bot/backtest.py,
+# experiment_variants), z.B. "[backtest:branche]".
 name: Backtest
 
 on:
@@ -11,6 +13,9 @@ on:
       universe:
         description: "historical = damalige Indexmitglieder, current = nur heutige"
         default: "historical"
+      experiment:
+        description: "Experiment (grenzen, branche, ...)"
+        default: "grenzen"
   push:
     branches: [main]
 
@@ -23,7 +28,7 @@ concurrency:
 
 jobs:
   backtest:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[backtest]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[backtest')
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -43,8 +48,15 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           YEARS: ${{ inputs.years }}
           UNIVERSE: ${{ inputs.universe || 'historical' }}
+          EXPERIMENT: ${{ inputs.experiment }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          python -m bot.backtest --universe "$UNIVERSE" ${YEARS:+--years "$YEARS"}
+          if [ -z "$EXPERIMENT" ]; then
+            EXPERIMENT=$(printf '%s' "$COMMIT_MSG" | grep -o '\[backtest:[a-z_]*\]' | head -1 | sed 's/\[backtest:\(.*\)\]/\1/')
+          fi
+          EXPERIMENT=${EXPERIMENT:-grenzen}
+          echo "Experiment: $EXPERIMENT"
+          python -m bot.backtest --universe "$UNIVERSE" --experiment "$EXPERIMENT" ${YEARS:+--years "$YEARS"}
           cat reports/backtest.md >> "$GITHUB_STEP_SUMMARY"
 
       # Nur bei Commits mit "[vergleich-universum]": derselbe Backtest mit den heutigen Mitgliedern,

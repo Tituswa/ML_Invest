@@ -33,7 +33,7 @@ from .broker import AlpacaPaperBroker
 from . import config
 from .config import SETTINGS, Settings
 from .data import PriceData, load_prices, today_ny
-from .features import build_features, latest_features
+from .features import SECTOR_ETFS, assign_sectors, build_features, feature_columns, latest_features
 from .portfolio import filter_candidates, plan_orders, select_portfolio, target_weights
 from .report import append_trades, update_equity_log, write_status_report
 from .snapshot import save_snapshot
@@ -78,6 +78,18 @@ def run(
     target_changed = config.MODEL_FILE.exists() and ml.saved_target() != settings.target
     if target_changed:
         notes.append(f"Lernziel geändert auf '{settings.target}', Modell wird neu trainiert.")
+    wanted_features = feature_columns(settings.feature_set)
+    if config.MODEL_FILE.exists() and not target_changed and ml.saved_features() not in (None, wanted_features):
+        target_changed = True
+        notes.append(f"Merkmalssatz geändert auf '{settings.feature_set}', Modell wird neu trainiert.")
+    # Branchen ETFs werden nur für die Branchenmerkmale gebraucht
+    etfs = list(SECTOR_ETFS) if settings.feature_set == "sector" else []
+
+    def sector_table(p: PriceData, stocks: PriceData):
+        if not etfs:
+            return None
+        available = [e for e in etfs if e in p.close.columns]
+        return assign_sectors(stocks.close, p.close[available])
     need_retrain = force_retrain or not config.MODEL_FILE.exists() or target_changed or \
         BotState.days_since(state.last_train, today) >= settings.retrain_every_days
     need_rebalance = force_rebalance or need_retrain or \
@@ -89,12 +101,13 @@ def run(
     # 2. Training
     if need_retrain:
         log.info("Trainiere Modell neu ...")
-        prices = price_loader(symbols + [bench], ts_today - pd.DateOffset(years=settings.history_years))
+        prices = price_loader(symbols + [bench] + etfs, ts_today - pd.DateOffset(years=settings.history_years))
         stocks = prices.subset(symbols)
-        X, y = ml.make_training_data(stocks.close, stocks.volume, settings.horizon_days, settings.target)
+        X, y = ml.make_training_data(stocks.close, stocks.volume, settings.horizon_days, settings.target,
+                                     sectors=sector_table(prices, stocks))
         booster = ml.train(X, y)
         dates = X.index.get_level_values("date")
-        ml.save(booster, {"rows": int(len(X)), "target": settings.target, "data_from": str(dates.min().date()), "data_to": str(dates.max().date()),
+        ml.save(booster, {"rows": int(len(X)), "target": settings.target, "feature_set": settings.feature_set, "data_from": str(dates.min().date()), "data_to": str(dates.max().date()),
                           "n_symbols": int(stocks.close.shape[1])})
         state.last_train = today.isoformat()
         notes.append(f"Modell neu trainiert mit {len(X):,} Zeilen.")
@@ -104,11 +117,13 @@ def run(
     top_scores = None
     if need_rebalance:
         if prices is None:
-            prices = price_loader(symbols + [bench], ts_today - pd.Timedelta(days=FEATURE_LOOKBACK_DAYS))
+            lookback = FEATURE_LOOKBACK_DAYS + (400 if etfs else 0)  # Branchenzuordnung braucht 1 Jahr mehr
+            prices = price_loader(symbols + [bench] + etfs, ts_today - pd.Timedelta(days=lookback))
         stocks = prices.subset(symbols)
         booster = ml.load()
 
-        X_latest = latest_features(build_features(stocks.close, stocks.volume))
+        X_latest = latest_features(build_features(stocks.close, stocks.volume,
+                                                  sectors=sector_table(prices, stocks)))
         last_close = stocks.close.ffill().iloc[-1]
         X_latest = filter_candidates(X_latest, last_close, settings.min_price, settings.vol_exclude_top)
         scores = ml.predict(booster, X_latest).sort_values(ascending=False)
