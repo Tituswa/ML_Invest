@@ -81,5 +81,11 @@ jobs:
           git add data reports/backtest*.md reports/backtest*.csv reports/backtest*.json reports/backtest_history
           if ! git diff --cached --quiet; then
             git commit -m "Backtest $(date -u +%F)"
-            for i in 1 2 3 4; do git pull --rebase && git push && break; sleep $((i * 5)); done
+            # Bei Konflikten (z.B. zwei Backtests kurz nacheinander) gewinnt das neue Ergebnis
+            for i in 1 2 3 4; do
+              git pull --rebase -X theirs && git push && exit 0
+              git rebase --abort 2>/dev/null || true
+              sleep $((i * 5))
+            done
+            echo "Ergebnis konnte nicht gespeichert werden" && exit 1
           fi

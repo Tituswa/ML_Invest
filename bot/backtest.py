@@ -571,6 +571,8 @@ def main(argv: list[str] | None = None) -> None:
     result.holdout_hidden = not args.reveal_holdout
     write_report(result, name=args.name)
     print(result.metrics().round(3).to_string())
+    if result.ic is not None and len(result.ic):
+        print(result.ic.groupby("model")["IC"].agg(["mean", "count"]).round(4).to_string())
 
 
 if __name__ == "__main__":
