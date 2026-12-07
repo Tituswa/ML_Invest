@@ -6,10 +6,10 @@ geladen und in data/sp500_tickers.csv zwischengespeichert, damit wir sie
 nicht bei jedem Lauf neu holen müssen. Zu jeder Aktie speichern wir auch die
 Branche (GICS Sektor), damit das Depot nicht zu einseitig wird.
 
-Hinweis für den Backtest: Wir nutzen die HEUTIGEN Mitglieder auch für die
-Vergangenheit. Firmen, die früher im Index waren und dann rausgeflogen oder
-pleite gegangen sind, fehlen dadurch. Das nennt man "Survivorship Bias"
-und es lässt Backtests etwas zu gut aussehen.
+Für den Backtest gibt es zusätzlich die HISTORISCHE Zusammensetzung (unten).
+Würden wir nur die heutigen Mitglieder auch für die Vergangenheit nutzen,
+fehlten alle Firmen, die rausgeflogen oder pleite gegangen sind. Das nennt
+man "Survivorship Bias", und es lässt Backtests zu gut aussehen.
 """
 
 from __future__ import annotations
@@ -48,19 +48,15 @@ def _read_cache() -> pd.DataFrame | None:
     return table
 
 
-def _fetch_wiki_tables() -> list[pd.DataFrame]:
+def fetch_sp500_from_wikipedia() -> pd.DataFrame:
+    """Lädt die Tabelle von Wikipedia: Tickersymbol und Branche (GICS Sektor)."""
     response = requests.get(
         WIKI_URL,
         headers={"User-Agent": "Mozilla/5.0 (educational trading bot)"},
         timeout=30,
     )
     response.raise_for_status()
-    return pd.read_html(io.StringIO(response.text))
-
-
-def fetch_sp500_from_wikipedia() -> pd.DataFrame:
-    """Lädt die Tabelle von Wikipedia: Tickersymbol und Branche (GICS Sektor)."""
-    raw = _fetch_wiki_tables()[0]
+    raw = pd.read_html(io.StringIO(response.text))[0]
     table = pd.DataFrame({
         # Wikipedia schreibt z.B. "BRK.B", genau so erwartet es auch Alpaca.
         "symbol": raw["Symbol"].astype(str).str.strip().str.upper(),
@@ -106,103 +102,69 @@ def load_sp500_sectors(refresh: bool = False) -> dict[str, str]:
 
 
 # Historische Zusammensetzung (gegen Survivorship Bias im Backtest)
+#
+# Quelle: öffentliches Datenset https://github.com/fja05680/sp500
+# Die Datei enthält für jeden Tag, an dem sich der Index geändert hat, die
+# komplette Liste der Mitglieder (ab 1996). Sie wird von Hand gepflegt und
+# kann Lücken haben, ist für einen Lern Backtest aber gut genug.
 
-def _changes_file():
-    return config.DATA_DIR / "sp500_changes.csv"
-
-
-def _clean_ticker(value) -> str | None:
-    if value is None or (isinstance(value, float) and pd.isna(value)):
-        return None
-    text = str(value).strip().upper()
-    return text if text and text != "NAN" else None
+HISTORY_URL = ("https://raw.githubusercontent.com/fja05680/sp500/master/"
+               "S%26P%20500%20Historical%20Components%20%26%20Changes%20(Updated).csv")
 
 
-def parse_changes_table(raw: pd.DataFrame) -> pd.DataFrame:
-    """
-    Wandelt die Wikipedia Tabelle "Selected changes to the list of S&P 500 components"
-    in eine einfache Tabelle um: date, added, removed (je Zeile eine Änderung).
-    """
-    cols = [" ".join(str(x) for x in (c if isinstance(c, tuple) else (c,))) for c in raw.columns]
-    flat = raw.copy()
-    flat.columns = cols
+def _history_file():
+    return config.DATA_DIR / "sp500_history.csv"
 
-    def find(*options):
-        for words in options:
-            for c in cols:
-                if all(w in c.lower() for w in words):
-                    return c
-        raise KeyError(f"Spalte mit {options} nicht gefunden: {cols}")
 
-    date_col = find(("date",))
-    added_col = find(("added", "ticker"), ("added", "symbol"), ("addition", "ticker"), ("addition", "symbol"))
-    removed_col = find(("removed", "ticker"), ("removed", "symbol"), ("deletion", "ticker"), ("deletion", "symbol"))
+def parse_history(raw: pd.DataFrame) -> pd.DataFrame:
+    """Spalten date, tickers ("AAPL,MSFT,...") -> date, symbols (Liste)."""
     out = pd.DataFrame({
-        "date": pd.to_datetime(flat[date_col], errors="coerce", format="mixed"),
-        "added": flat[added_col].map(_clean_ticker),
-        "removed": flat[removed_col].map(_clean_ticker),
+        "date": pd.to_datetime(raw["date"]),
+        "symbols": raw["tickers"].astype(str).map(
+            lambda t: sorted({x.strip().upper() for x in t.split(",") if x.strip()})),
     })
-    return out.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
+    return out.sort_values("date").reset_index(drop=True)
 
 
-def find_changes_table(tables: list[pd.DataFrame]) -> pd.DataFrame:
-    """Sucht unter allen Tabellen der Seite die mit den Indexänderungen (an den Spalten erkannt)."""
-    best = None
-    for raw in tables:
-        try:
-            parsed = parse_changes_table(raw)
-        except KeyError:
-            continue
-        if best is None or len(parsed) > len(best):
-            best = parsed
-    if best is None:
-        found = "; ".join(f"Tabelle {i}: {[str(c) for c in t.columns][:8]}" for i, t in enumerate(tables))
-        raise ValueError(f"Keine Tabelle mit Indexänderungen auf der Wikipedia Seite gefunden. {found}")
-    return best
-
-
-def load_sp500_changes(refresh: bool = False) -> pd.DataFrame:
-    """Alle Indexänderungen (aus dem Zwischenspeicher oder frisch von Wikipedia)."""
-    f = _changes_file()
+def load_sp500_history(refresh: bool = False) -> pd.DataFrame:
+    """Zusammensetzung des Index je Änderungstag (Zwischenspeicher oder frisch geladen)."""
+    f = _history_file()
     if f.exists() and not refresh and (time.time() - f.stat().st_mtime) / 86400 < MAX_CACHE_AGE_DAYS:
-        return pd.read_csv(f, parse_dates=["date"])
+        return parse_history(pd.read_csv(f))
     try:
-        changes = find_changes_table(_fetch_wiki_tables())
-        if len(changes) < 100:
-            raise ValueError(f"Nur {len(changes)} Indexänderungen gefunden.")
+        response = requests.get(HISTORY_URL, timeout=60)
+        response.raise_for_status()
+        raw = pd.read_csv(io.StringIO(response.text))
+        history = parse_history(raw)
+        if len(history) < 100 or history["symbols"].map(len).median() < 450:
+            raise ValueError("Datei mit der Indexhistorie sieht unvollständig aus.")
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-        changes.to_csv(f, index=False)
-        log.info("Indexänderungen geladen: %d (ab %s)", len(changes), changes["date"].min().date())
-        return changes
+        raw.to_csv(f, index=False)
+        log.info("Indexhistorie geladen: %d Stände von %s bis %s", len(history),
+                 history["date"].min().date(), history["date"].max().date())
+        return history
     except Exception as exc:  # noqa: BLE001
         if f.exists():
-            log.warning("Indexänderungen nicht aktualisierbar (%s), nutze Zwischenspeicher.", exc)
-            return pd.read_csv(f, parse_dates=["date"])
+            log.warning("Indexhistorie nicht aktualisierbar (%s), nutze Zwischenspeicher.", exc)
+            return parse_history(pd.read_csv(f))
         raise
 
 
-def historical_symbols(current: list[str], changes: pd.DataFrame, since: pd.Timestamp) -> list[str]:
+def historical_symbols(history: pd.DataFrame, since: pd.Timestamp) -> list[str]:
     """Alle Aktien, die seit `since` irgendwann im Index waren."""
-    recent = changes[changes["date"] >= since]
-    return sorted(set(current) | set(recent["added"].dropna()) | set(recent["removed"].dropna()))
+    relevant = history[history["date"] >= since]
+    before = history[history["date"] < since].tail(1)  # Stand zu Beginn des Zeitraums
+    return sorted(set().union(*pd.concat([before, relevant])["symbols"]))
 
 
-def membership_mask(dates: pd.DatetimeIndex, current: list[str], changes: pd.DataFrame) -> pd.DataFrame:
+def membership_mask(dates: pd.DatetimeIndex, history: pd.DataFrame) -> pd.DataFrame:
     """
     Tabelle (Tage x Aktien) mit True, wenn die Aktie an diesem Tag im S&P 500 war.
-
-    Vorgehen: Wir starten bei der heutigen Zusammensetzung und spulen die
-    Änderungen rückwärts zurück. Eine Aufnahme am Tag d gilt ab Tag d.
+    An jedem Tag gilt der letzte bekannte Stand an oder vor diesem Tag.
     """
-    symbols = sorted(set(current) | set(changes["added"].dropna()) | set(changes["removed"].dropna()))
-    mask = pd.DataFrame(False, index=dates, columns=symbols)
-    members = set(current)
-    upper = dates.max() + pd.Timedelta(days=1)
-    for day, group in changes.sort_values("date", ascending=False).groupby("date", sort=False):
-        segment = (dates >= day) & (dates < upper)
-        mask.loc[segment, sorted(members)] = True
-        members -= set(group["added"].dropna())
-        members |= set(group["removed"].dropna())
-        upper = day
-    mask.loc[dates < upper, sorted(members)] = True
-    return mask
+    symbols = sorted(set().union(*history["symbols"]))
+    snap = pd.DataFrame(False, index=pd.DatetimeIndex(history["date"]), columns=symbols)
+    for day, members in zip(history["date"], history["symbols"]):
+        snap.loc[day, members] = True
+    snap = snap[~snap.index.duplicated(keep="last")]
+    return snap.reindex(dates, method="ffill").fillna(False).astype(bool)

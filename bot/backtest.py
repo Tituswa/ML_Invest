@@ -27,7 +27,7 @@ fallen nur auf Basis der Jahre davor. Erst ganz am Ende wird einmal mit
 --reveal-holdout nachgeschaut, ob sich das Ergebnis im unberührten Zeitraum hält.
 
 Universum: Standardmäßig gilt an jedem Tag die damalige Zusammensetzung des
-S&P 500 (aus der Liste der Indexänderungen bei Wikipedia). Ohne diese
+S&P 500 (Datenset github.com/fja05680/sp500, siehe universe.py). Ohne diese
 Korrektur würden nur die heutigen Mitglieder getestet, also nur Firmen, die
 es "geschafft" haben (Survivorship Bias). Mit --universe current lässt sich
 der alte Stand zum Vergleich rechnen.
@@ -410,7 +410,7 @@ haben keine Branche (zählen nicht zur Branchengrenze). Vergangene Ergebnisse sa
 
 
 def main(argv: list[str] | None = None) -> None:
-    from .universe import (historical_symbols, load_sp500_changes, load_sp500_sectors,
+    from .universe import (historical_symbols, load_sp500_history, load_sp500_sectors,
                            load_sp500_tickers, membership_mask)
 
     parser = argparse.ArgumentParser(description="Backtest der ML Strategie")
@@ -431,19 +431,20 @@ def main(argv: list[str] | None = None) -> None:
     membership, note = None, "Nur heutige Indexmitglieder (Survivorship Bias: Firmen, die herausgefallen sind, fehlen)"
     symbols = current
     if args.universe == "historical":
-        changes = load_sp500_changes()
-        symbols = historical_symbols(current, changes, since=start)
+        history = load_sp500_history()
+        symbols = historical_symbols(history, since=start)
     end = None if args.reveal_holdout else pd.Timestamp(SETTINGS.backtest_holdout_start)
     prices = load_prices(symbols + [SETTINGS.benchmark], start=start, end=end, provider=args.provider)
     if args.universe == "historical":
         stocks = prices.close.drop(columns=[SETTINGS.benchmark], errors="ignore")
-        full = membership_mask(stocks.index, current, changes)
+        full = membership_mask(stocks.index, history)
         membership = full.reindex(columns=stocks.columns, fill_value=False)
         # Abdeckung: Anteil der Tage, an denen ein Mitglied auch einen Kurs hat
         coverage = stocks.notna().reindex(columns=full.columns, fill_value=False)[full].sum().sum() / full.sum().sum()
         missing = sorted(set(full.columns[full.any()]) - set(stocks.columns[stocks.notna().any()]))
         note = (f"Damalige Zusammensetzung des S&P 500 an jedem Tag ({len(symbols)} Aktien insgesamt, "
-                f"{len(changes[changes['date'] >= start])} Indexänderungen). Kursabdeckung: {coverage:.1%} "
+                f"{int((history['date'] >= start).sum())} Indexstände, Quelle: github.com/fja05680/sp500). "
+                f"Kursabdeckung: {coverage:.1%} "
                 f"der Mitgliedstage. Ohne Kurse: {len(missing)} Aktien"
                 + (f" (z.B. {', '.join(missing[:15])})" if missing else "") + ".")
         log.info(note)
