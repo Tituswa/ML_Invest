@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       years:
-        description: "Jahre an Kursdaten"
-        default: "8"
+        description: "Jahre an Kursdaten (leer = Standard aus config.py)"
+        default: ""
       universe:
         description: "historical = damalige Indexmitglieder, current = nur heutige"
         default: "historical"
@@ -41,19 +41,31 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          YEARS: ${{ inputs.years || '8' }}
+          YEARS: ${{ inputs.years }}
           UNIVERSE: ${{ inputs.universe || 'historical' }}
         run: |
-          python -m bot.backtest --years "$YEARS" --universe "$UNIVERSE"
+          python -m bot.backtest --universe "$UNIVERSE" ${YEARS:+--years "$YEARS"}
           cat reports/backtest.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Nur bei Commits mit "[vergleich-universum]": derselbe Backtest mit den heutigen Mitgliedern,
+      # um zu sehen, wie stark der Survivorship Bias das Ergebnis geschönt hat
+      - name: Vergleich mit heutigen Indexmitgliedern
+        if: contains(github.event.head_commit.message, '[vergleich-universum]')
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          python -m bot.backtest --universe current --name backtest_current
+          cat reports/backtest_current.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Bericht speichern
         run: |
           mkdir -p reports/backtest_history
           cp reports/backtest.md "reports/backtest_history/$(date -u +%F)_${GITHUB_SHA::7}.md"
+          cp reports/backtest_summary.json "reports/backtest_history/$(date -u +%F)_${GITHUB_SHA::7}.json"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data reports/backtest.md reports/backtest_equity.csv reports/backtest_history
+          git add data reports/backtest*.md reports/backtest*.csv reports/backtest*.json reports/backtest_history
           if ! git diff --cached --quiet; then
             git commit -m "Backtest $(date -u +%F)"
             for i in 1 2 3 4; do git pull --rebase && git push && break; sleep $((i * 5)); done

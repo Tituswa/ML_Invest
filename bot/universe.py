@@ -144,14 +144,28 @@ def parse_changes_table(raw: pd.DataFrame) -> pd.DataFrame:
     return out.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
 
 
+def find_changes_table(tables: list[pd.DataFrame]) -> pd.DataFrame:
+    """Sucht unter allen Tabellen der Seite die mit den Indexänderungen (an den Spalten erkannt)."""
+    best = None
+    for raw in tables:
+        try:
+            parsed = parse_changes_table(raw)
+        except KeyError:
+            continue
+        if best is None or len(parsed) > len(best):
+            best = parsed
+    if best is None:
+        raise ValueError("Keine Tabelle mit Indexänderungen auf der Wikipedia Seite gefunden.")
+    return best
+
+
 def load_sp500_changes(refresh: bool = False) -> pd.DataFrame:
     """Alle Indexänderungen (aus dem Zwischenspeicher oder frisch von Wikipedia)."""
     f = _changes_file()
     if f.exists() and not refresh and (time.time() - f.stat().st_mtime) / 86400 < MAX_CACHE_AGE_DAYS:
         return pd.read_csv(f, parse_dates=["date"])
     try:
-        tables = _fetch_wiki_tables()
-        changes = parse_changes_table(tables[1])
+        changes = find_changes_table(_fetch_wiki_tables())
         if len(changes) < 100:
             raise ValueError(f"Nur {len(changes)} Indexänderungen gefunden.")
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)

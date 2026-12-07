@@ -19,7 +19,12 @@ Verglichen wird außerdem mit:
   * "Alle gleich": alle Aktien des Universums mit gleichem Gewicht.
     Ist das ML Depot nicht besser als das, hat das Modell nichts gelernt.
 
-Starten:  python -m bot.backtest --provider alpaca --years 8
+Starten:  python -m bot.backtest --provider alpaca --years 11
+
+Prüfzeitraum: Alle Kurse ab settings.backtest_holdout_start (2026) werden
+standardmäßig gar nicht erst geladen. Entscheidungen über neue Einstellungen
+fallen nur auf Basis der Jahre davor. Erst ganz am Ende wird einmal mit
+--reveal-holdout nachgeschaut, ob sich das Ergebnis im unberührten Zeitraum hält.
 
 Universum: Standardmäßig gilt an jedem Tag die damalige Zusammensetzung des
 S&P 500 (aus der Liste der Indexänderungen bei Wikipedia). Ohne diese
@@ -37,6 +42,7 @@ Wichtige Einschränkungen (stehen auch im Bericht):
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from dataclasses import dataclass, field, replace
 
@@ -63,6 +69,7 @@ class BacktestResult:
     variants: dict[str, Settings]  # Einstellungen je Variante
     ic: pd.DataFrame | None = None  # Vorhersagequalität je Messtag und Lernziel
     universe_note: str = "Nur heutige Indexmitglieder (Survivorship Bias)"
+    holdout_hidden: bool = False
 
     @property
     def equity(self) -> pd.DataFrame:
@@ -88,6 +95,36 @@ def performance_metrics(daily: pd.Series) -> dict[str, float]:
         "Sharpe Ratio": sharpe,
         "Max. Verlust (Drawdown)": max_dd,
     }
+
+
+def yearly_sharpe(returns: pd.DataFrame) -> pd.DataFrame:
+    """Sharpe Ratio je Kalenderjahr (Zeilen: Strategien, Spalten: Jahre)."""
+    def sharpe(x: pd.Series) -> float:
+        return x.mean() / x.std() * np.sqrt(TRADING_DAYS) if x.std() > 0 else np.nan
+    return returns.groupby(returns.index.year).agg(sharpe).T
+
+
+def yearly_ic(ic: pd.DataFrame) -> pd.DataFrame:
+    """Durchschnittlicher IC je Kalenderjahr und Lernziel."""
+    years = pd.to_datetime(ic["date"]).dt.year
+    return ic.groupby(["target", years])["IC"].mean().unstack()
+
+
+def summary(result: BacktestResult) -> dict:
+    """Kennzahlen als einfache Zahlen, um Läufe miteinander zu vergleichen."""
+    m = result.metrics()
+    out = {
+        "start": str(result.returns.index[0].date()),
+        "end": str(result.returns.index[-1].date()),
+        "metrics": {name: {k: round(float(v), 4) for k, v in row.items()} for name, row in m.iterrows()},
+        "turnover_per_rebalance": {k: round(v, 4) for k, v in result.turnover.items()},
+        "variants": {name: {"target": v.target} for name, v in result.variants.items()},
+    }
+    if result.ic is not None and len(result.ic):
+        out["ic"] = {t: round(float(g["IC"].mean()), 4) for t, g in result.ic.groupby("target")}
+        out["ic_positive_share"] = {t: round(float((g["IC"].dropna() > 0).mean()), 4)
+                                    for t, g in result.ic.groupby("target")}
+    return out
 
 
 def default_variants(settings: Settings = SETTINGS) -> dict[str, Settings]:
@@ -261,9 +298,10 @@ def run_backtest(
     return BacktestResult(result.fillna(0.0), turnover, n_retrains, variants, ic)
 
 
-def write_report(result: BacktestResult, settings: Settings = SETTINGS) -> None:
+def write_report(result: BacktestResult, settings: Settings = SETTINGS, name: str = "backtest") -> None:
+    """Schreibt reports/<name>.md, <name>_equity.csv und <name>_summary.json."""
     config.REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    result.equity.to_csv(config.REPORT_DIR / "backtest_equity.csv", float_format="%.5f")
+    result.equity.to_csv(config.REPORT_DIR / f"{name}_equity.csv", float_format="%.5f")
 
     m = result.metrics()
     fmt = m.copy().astype(object)
@@ -302,18 +340,43 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS) -> None:
         ic_df.index.name = "Lernziel"
         ic_text = markdown_table(ic_df)
 
+    years_sharpe = yearly_sharpe(result.returns)
+    years_fmt = years_sharpe.map(lambda v: "" if pd.isna(v) else f"{v:.2f}")
+    years_fmt.columns = [str(c) for c in years_fmt.columns]
+    years_fmt.index.name = "Strategie"
+    if "Alle gleich" in result.returns.columns:
+        diff = years_sharpe.loc[list(result.variants)].sub(years_sharpe.loc["Alle gleich"], axis=1)
+        beat = (diff > 0).sum(axis=1)
+        years_fmt["besser als Alle gleich"] = [f"{beat[n]} von {diff.shape[1]}" if n in beat.index else ""
+                                               for n in years_fmt.index]
+    year_text = markdown_table(years_fmt)
+    if result.ic is not None and len(result.ic):
+        yic = yearly_ic(result.ic).map(lambda v: "" if pd.isna(v) else f"{v:+.3f}")
+        yic.index = [TARGET_KINDS[t] for t in yic.index]
+        yic.columns = [str(c) for c in yic.columns]
+        yic.index.name = "Lernziel"
+        year_text += "\n\n**IC je Jahr:**\n\n" + markdown_table(yic)
+
     start, end = result.returns.index[0].date(), result.returns.index[-1].date()
+    holdout = (f"\n**Prüfzeitraum ab {settings.backtest_holdout_start} ist ausgeblendet** "
+               f"(wird erst ganz am Ende einmal ausgewertet).  " if result.holdout_hidden else "")
     text = f"""# Backtest Ergebnis
 
 Zeitraum: {start} bis {end}  
 Aktien im Depot: {settings.top_n}, neues Training alle {settings.backtest_retrain_every} Handelstage
 ({result.n_retrains} Trainingstermine, je Lernziel ein Modell, das sich alle Varianten mit diesem Ziel teilen)  
-Angenommene Kosten: {settings.cost_bps} Basispunkte je Umsatz
+Angenommene Kosten: {settings.cost_bps} Basispunkte je Umsatz  {holdout}
 
 {markdown_table(fmt)}
 
 **Varianten:**
 {variant_lines}
+
+## Stabilität: Sharpe Ratio je Jahr
+
+Ein gutes Modell sollte nicht nur in einem einzigen Glücksjahr vorne liegen.
+
+{year_text}
 
 ## Vorhersagequalität des Modells (IC)
 
@@ -341,7 +404,9 @@ tatsächlichen Rendite der folgenden {settings.horizon_days} Handelstage passt. 
 **Einschränkungen:** Handel zum Schlusskurs, keine Steuern. Aktien, die den Index verlassen haben,
 haben keine Branche (zählen nicht zur Branchengrenze). Vergangene Ergebnisse sagen nichts Sicheres über die Zukunft.
 """
-    (config.REPORT_DIR / "backtest.md").write_text(text, encoding="utf-8")
+    (config.REPORT_DIR / f"{name}.md").write_text(text, encoding="utf-8")
+    (config.REPORT_DIR / f"{name}_summary.json").write_text(
+        json.dumps(summary(result), indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -350,7 +415,10 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(description="Backtest der ML Strategie")
     parser.add_argument("--provider", default="alpaca", choices=["alpaca", "yfinance"])
-    parser.add_argument("--years", type=int, default=8, help="Jahre an Kursdaten")
+    parser.add_argument("--years", type=int, default=SETTINGS.backtest_years, help="Jahre an Kursdaten")
+    parser.add_argument("--name", default="backtest", help="Dateiname des Berichts in reports/")
+    parser.add_argument("--reveal-holdout", action="store_true",
+                        help="Prüfzeitraum mit auswerten (nur einmal ganz am Ende!)")
     parser.add_argument("--universe", default="historical", choices=["historical", "current"],
                         help="historical = damalige Indexmitglieder (Standard), current = nur heutige")
     parser.add_argument("--only-current", action="store_true",
@@ -365,7 +433,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.universe == "historical":
         changes = load_sp500_changes()
         symbols = historical_symbols(current, changes, since=start)
-    prices = load_prices(symbols + [SETTINGS.benchmark], start=start, provider=args.provider)
+    end = None if args.reveal_holdout else pd.Timestamp(SETTINGS.backtest_holdout_start)
+    prices = load_prices(symbols + [SETTINGS.benchmark], start=start, end=end, provider=args.provider)
     if args.universe == "historical":
         stocks = prices.close.drop(columns=[SETTINGS.benchmark], errors="ignore")
         full = membership_mask(stocks.index, current, changes)
@@ -382,7 +451,8 @@ def main(argv: list[str] | None = None) -> None:
     variants = None if args.only_current else default_variants()
     result = run_backtest(prices, sectors=load_sp500_sectors(), variants=variants, membership=membership)
     result.universe_note = note
-    write_report(result)
+    result.holdout_hidden = not args.reveal_holdout
+    write_report(result, name=args.name)
     print(result.metrics().round(3).to_string())
 
 

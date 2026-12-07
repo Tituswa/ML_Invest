@@ -62,3 +62,15 @@ def test_backtest_only_uses_members(prices, tmp_project):
     result = run_backtest(PriceData(boosted, prices.volume), settings, membership=membership)
     assert result.metrics().loc["Alle gleich", "Rendite p.a."] < 1.0
     assert result.metrics().loc["ML Depot", "Rendite p.a."] < 1.0
+
+
+def test_report_has_yearly_table_and_summary(prices, tmp_project):
+    import json
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300, backtest_retrain_every=126)
+    result = run_backtest(prices, settings, variants=default_variants(settings))
+    result.holdout_hidden = True
+    write_report(result, settings)
+    text = (tmp_project / "reports" / "backtest.md").read_text()
+    assert "Sharpe Ratio je Jahr" in text and "IC je Jahr" in text and "ausgeblendet" in text
+    summary = json.loads((tmp_project / "reports" / "backtest_summary.json").read_text())
+    assert "Alle gleich" in summary["metrics"] and set(summary["ic"]) == {"return", "risk_adjusted"}

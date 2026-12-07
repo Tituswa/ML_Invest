@@ -51,7 +51,8 @@ def test_parse_changes_table_with_wikipedia_headers():
             ("Effective Date", "Effective Date"), ("Added", "Ticker"), ("Added", "Security"),
             ("Removed", "Ticker"), ("Removed", "Security"), ("Reason", "Reason")]),
     )
-    changes = universe.parse_changes_table(raw)
+    navbox = pd.DataFrame({"vteS&P 500 companies": ["a"], "vteS&P 500 companies.1": ["b"]})
+    changes = universe.find_changes_table([pd.DataFrame({"Symbol": ["A"]}), navbox, raw])
     assert list(changes["added"]) == ["ABC", "NEW"]           # nach Datum sortiert
     assert pd.isna(changes["removed"].iloc[0])
     assert changes["removed"].iloc[1] == "OLD"

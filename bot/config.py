@@ -63,6 +63,9 @@ class Settings:
     backtest_min_train_days: int = 504  # mindestens 2 Jahre Daten, bevor zum ersten Mal trainiert wird
     backtest_vol_exclude_top: float = 0.20  # Vola Grenze für die Vergleichsvarianten im Backtest,
                                             # unabhängig davon, ob sie live genutzt wird
+    backtest_years: int = 11            # Alpaca hat Tagesdaten ab 2016
+    backtest_holdout_start: str = "2026-01-01"  # Prüfzeitraum: wird im Backtest ausgeblendet, damit
+                                                # Entscheidungen nicht auf diesen Daten beruhen
 
     # Daten
     benchmark: str = "SPY"      # Vergleichsmaßstab: ETF auf den S&P 500
