@@ -61,3 +61,16 @@ def test_filter_candidates_excludes_most_volatile_and_cheap():
     kept = filter_candidates(X, close, min_price=5, vol_exclude_top=0.2)
     assert list(kept.index) == ["A", "B", "C"]   # D, E zu volatil, F zu billig
     assert list(filter_candidates(X, close, 5, None).index) == list("ABCDE")
+
+
+def test_inverse_vol_weights_respect_cap_and_budget():
+    import pandas as pd
+    from bot.portfolio import target_weights
+    symbols = [f"S{i}" for i in range(20)]
+    vol = pd.Series([0.005] + [0.02] * 18 + [0.06], index=symbols)
+    w = target_weights(symbols, max_weight=0.08, cash_buffer=0.02, method="inverse_vol", vol=vol)
+    assert abs(sum(w.values()) - 0.98) < 1e-9
+    assert w["S0"] == 0.08                      # sehr ruhig, aber gedeckelt
+    assert w["S19"] < w["S1"] < w["S0"]         # wilder = weniger
+    equal = target_weights(symbols, 0.08, 0.02)
+    assert len(set(equal.values())) == 1

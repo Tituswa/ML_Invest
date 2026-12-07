@@ -114,3 +114,23 @@ def test_backtest_main_end_to_end(prices, tmp_project, monkeypatch):
     text = (tmp_project / "reports" / "backtest.md").read_text()
     assert "Damalige Zusammensetzung" in text and "Ohne Kurse: 1 Aktien" in text
     assert "B + Branchenmerkmale" in text and "Branchenzuordnung über ETFs" in text
+
+
+def test_new_options_in_backtest(prices, tmp_project):
+    """Horizont Ensemble, Gewichtung nach Risiko und Glättung laufen und unterscheiden sich."""
+    # 20 Aktien wie live: bei nur 10 lägen alle Gewichte an der Obergrenze von 8 %
+    settings = replace(SETTINGS, top_n=20, keep_rank=30, backtest_min_train_days=300, backtest_retrain_every=126)
+    variants = {
+        "A": settings,
+        "B": replace(settings, ensemble_horizons=(5, 20, 60)),
+        "C": replace(settings, weighting="inverse_vol"),
+        "D": replace(settings, score_smoothing_days=5),
+    }
+    result = run_backtest(prices, settings, variants=variants)
+    m = result.metrics()
+    assert np.isfinite(m.loc[list(variants)].values).all()
+    assert m.loc["A", "Sharpe Ratio"] != m.loc["C", "Sharpe Ratio"]
+    assert result.ic["model"].nunique() == 3      # A und C teilen sich dieselbe Punktzahl
+    write_report(result, settings)
+    text = (tmp_project / "reports" / "backtest.md").read_text()
+    assert "Horizonte 5/20/60" in text and "geglättet 5 Tage" in text and "nach Risiko gewichtet" in text

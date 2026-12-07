@@ -55,6 +55,10 @@ class Settings:
     # Zeitplan
     feature_set: str = "base"   # "base" = 12 Kursmerkmale, "sector" = zusätzlich 6 Merkmale im
                                 # Vergleich zur eigenen Branche (Backtest Schritt 3)
+    ensemble_horizons: tuple[int, ...] = ()  # leer = ein Modell mit horizon_days. Z.B. (5, 20, 60):
+                                             # drei Modelle, deren Ranglisten gemittelt werden
+    weighting: str = "equal"    # "equal" = gleich gewichtet, "inverse_vol" = ruhige Aktien höher
+    score_smoothing_days: int = 1  # >1: Rangliste über so viele Tage mitteln (weniger Umschichten)
     rebalance_every_days: int = 14  # Depot wird alle 2 Wochen umgeschichtet
     retrain_every_days: int = 30    # Modell wird etwa einmal im Monat neu trainiert
 

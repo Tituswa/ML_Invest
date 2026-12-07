@@ -98,12 +98,45 @@ def select_portfolio(
     return chosen
 
 
-def target_weights(symbols: list[str], max_weight: float, cash_buffer: float) -> dict[str, float]:
-    """Gleichgewichtung: jede Aktie bekommt den gleichen Anteil (höchstens max_weight)."""
+WEIGHTINGS = {"equal": "gleich gewichtet", "inverse_vol": "nach Risiko gewichtet"}
+
+
+def target_weights(symbols: list[str], max_weight: float, cash_buffer: float,
+                   method: str = "equal", vol: pd.Series | None = None) -> dict[str, float]:
+    """
+    Zielgewicht je Aktie.
+
+    method="equal":        jede Aktie bekommt den gleichen Anteil (höchstens max_weight).
+    method="inverse_vol":  ruhige Aktien bekommen mehr, wilde weniger (Gewicht ~ 1 / Schwankung).
+                           So trägt jede Aktie ungefähr gleich viel zum Risiko bei.
+                           `vol` = Schwankung je Aktie. Fehlt sie, gilt der Durchschnitt.
+                           Was über max_weight hinausgeht, wird auf die anderen verteilt.
+    """
     if not symbols:
         return {}
-    weight = min((1 - cash_buffer) / len(symbols), max_weight)
-    return {s: weight for s in symbols}
+    invested = 1 - cash_buffer
+    if method == "equal":
+        weight = min(invested / len(symbols), max_weight)
+        return {s: weight for s in symbols}
+    if method != "inverse_vol":
+        raise ValueError(f"Unbekannte Gewichtung: {method}")
+    v = (vol if vol is not None else pd.Series(dtype=float)).reindex(symbols)
+    v = v.where(v > 0)
+    v = v.fillna(v.median() if v.notna().any() else 1.0)
+    raw = 1 / v
+    weights = pd.Series(0.0, index=symbols)
+    free = list(symbols)
+    budget = invested
+    while free:  # Obergrenze einhalten und den Rest neu verteilen
+        share = raw[free] / raw[free].sum() * budget
+        over = share[share > max_weight]
+        if over.empty:
+            weights[free] = share
+            break
+        weights[over.index] = max_weight
+        budget -= max_weight * len(over)
+        free = [s for s in free if s not in over.index]
+    return {s: float(weights[s]) for s in symbols}
 
 
 def plan_orders(

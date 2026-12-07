@@ -93,6 +93,40 @@ def save(booster: lgb.Booster, info: dict, model_file: Path | None = None, info_
     log.info("Modell gespeichert: %s", model_file)
 
 
+def model_file_for(horizon: int, main_horizon: int) -> Path:
+    """Das Hauptmodell liegt in models/model.txt, weitere Horizonte in models/model_h<Tage>.txt."""
+    return config.MODEL_FILE if horizon == main_horizon else config.MODEL_DIR / f"model_h{horizon}.txt"
+
+
+def saved_horizons() -> list[int] | None:
+    """Für welche Horizonte gibt es gespeicherte Modelle? (None = unbekannt, altes Format)"""
+    if not config.MODEL_INFO_FILE.exists():
+        return None
+    return json.loads(config.MODEL_INFO_FILE.read_text()).get("horizons")
+
+
+def combined_scores(boosters: dict[int, lgb.Booster], features: pd.DataFrame, smoothing_days: int = 1) -> pd.Series:
+    """
+    Punktzahl je Aktie für den letzten Tag in `features`.
+
+    * Ein Modell, keine Glättung: direkt die Vorhersage (wie bisher).
+    * Mehrere Horizonte: Ränge der einzelnen Modelle werden gemittelt.
+    * Glättung über n Tage: Ränge der letzten n Tage werden gemittelt. So springt
+      eine Aktie nicht wegen eines einzigen Tages in die Liste und wieder heraus.
+    """
+    dates = features.index.get_level_values("date").unique().sort_values()
+    last = features.xs(dates[-1], level="date")
+    if len(boosters) == 1 and smoothing_days <= 1:
+        return predict(next(iter(boosters.values())), last)
+    days = dates[-max(smoothing_days, 1):]
+    ranks = []
+    for day in days:
+        X_day = features.xs(day, level="date")
+        per_model = [predict(b, X_day).rank(pct=True) for b in boosters.values()]
+        ranks.append(pd.concat(per_model, axis=1).mean(axis=1))
+    return pd.concat(ranks, axis=1).reindex(last.index).mean(axis=1).rename("score")
+
+
 def saved_features() -> list[str] | None:
     """Mit welchen Merkmalen wurde das gespeicherte Modell trainiert?"""
     if not config.MODEL_INFO_FILE.exists():

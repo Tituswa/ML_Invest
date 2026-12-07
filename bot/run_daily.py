@@ -82,6 +82,11 @@ def run(
     if config.MODEL_FILE.exists() and not target_changed and ml.saved_features() not in (None, wanted_features):
         target_changed = True
         notes.append(f"Merkmalssatz geändert auf '{settings.feature_set}', Modell wird neu trainiert.")
+    horizons = list(settings.ensemble_horizons) or [settings.horizon_days]
+    saved_h = ml.saved_horizons() or [settings.horizon_days]
+    if config.MODEL_FILE.exists() and not target_changed and saved_h != horizons:
+        target_changed = True
+        notes.append(f"Horizonte geändert auf {horizons}, Modelle werden neu trainiert.")
     # Branchen ETFs werden nur für die Branchenmerkmale gebraucht
     etfs = list(SECTOR_ETFS) if settings.feature_set == "sector" else []
 
@@ -103,14 +108,18 @@ def run(
         log.info("Trainiere Modell neu ...")
         prices = price_loader(symbols + [bench] + etfs, ts_today - pd.DateOffset(years=settings.history_years))
         stocks = prices.subset(symbols)
-        X, y = ml.make_training_data(stocks.close, stocks.volume, settings.horizon_days, settings.target,
-                                     sectors=sector_table(prices, stocks))
-        booster = ml.train(X, y)
-        dates = X.index.get_level_values("date")
-        ml.save(booster, {"rows": int(len(X)), "target": settings.target, "feature_set": settings.feature_set, "data_from": str(dates.min().date()), "data_to": str(dates.max().date()),
-                          "n_symbols": int(stocks.close.shape[1])})
+        sec = sector_table(prices, stocks)
+        for h in horizons:  # ein Modell je Horizont (normalerweise nur einer)
+            X, y = ml.make_training_data(stocks.close, stocks.volume, h, settings.target, sectors=sec)
+            booster = ml.train(X, y)
+            dates = X.index.get_level_values("date")
+            ml.save(booster, {"rows": int(len(X)), "target": settings.target, "feature_set": settings.feature_set,
+                              "horizons": horizons, "data_from": str(dates.min().date()),
+                              "data_to": str(dates.max().date()), "n_symbols": int(stocks.close.shape[1])},
+                    model_file=ml.model_file_for(h, settings.horizon_days))
         state.last_train = today.isoformat()
-        notes.append(f"Modell neu trainiert mit {len(X):,} Zeilen.")
+        notes.append(f"Modell neu trainiert mit {len(X):,} Zeilen"
+                     + (f" ({len(horizons)} Horizonte: {horizons})." if len(horizons) > 1 else "."))
 
     # 3. Umschichten
     results: list[dict] = []
@@ -120,19 +129,22 @@ def run(
             lookback = FEATURE_LOOKBACK_DAYS + (400 if etfs else 0)  # Branchenzuordnung braucht 1 Jahr mehr
             prices = price_loader(symbols + [bench] + etfs, ts_today - pd.Timedelta(days=lookback))
         stocks = prices.subset(symbols)
-        booster = ml.load()
+        boosters = {h: ml.load(ml.model_file_for(h, settings.horizon_days)) for h in horizons}
 
-        X_latest = latest_features(build_features(stocks.close, stocks.volume,
-                                                  sectors=sector_table(prices, stocks)))
+        features = build_features(stocks.close, stocks.volume, sectors=sector_table(prices, stocks))
+        X_latest = latest_features(features)
         last_close = stocks.close.ffill().iloc[-1]
         X_latest = filter_candidates(X_latest, last_close, settings.min_price, settings.vol_exclude_top)
-        scores = ml.predict(booster, X_latest).sort_values(ascending=False)
+        all_scores = ml.combined_scores(boosters, features, settings.score_smoothing_days)
+        scores = all_scores.reindex(X_latest.index).dropna().sort_values(ascending=False)
         top_scores = scores
 
         positions = broker.positions()
         chosen = select_portfolio(scores, positions.keys(), settings.top_n, settings.keep_rank,
                                   sectors=sectors, max_per_sector=settings.max_per_sector)
-        weights = target_weights(chosen, settings.max_weight, settings.cash_buffer)
+        vol_63 = stocks.close.pct_change(fill_method=None).iloc[-63:].std()
+        weights = target_weights(chosen, settings.max_weight, settings.cash_buffer,
+                                 method=settings.weighting, vol=vol_63)
         orders = plan_orders(weights, positions, account.equity, settings.min_trade_usd)
 
         log.info("Zieldepot: %s", ", ".join(chosen))

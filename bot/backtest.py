@@ -55,7 +55,7 @@ from .config import SETTINGS, Settings
 from .data import PriceData, load_prices, today_ny
 from .features import (SECTOR_ETFS, TARGET_KINDS, assign_sectors, build_features, build_target,
                        feature_columns)
-from .portfolio import filter_candidates, select_portfolio, target_weights
+from .portfolio import WEIGHTINGS, filter_candidates, select_portfolio, target_weights
 from .report import markdown_table
 
 log = logging.getLogger(__name__)
@@ -120,7 +120,9 @@ def summary(result: BacktestResult) -> dict:
         "end": str(result.returns.index[-1].date()),
         "metrics": {name: {k: round(float(v), 4) for k, v in row.items()} for name, row in m.iterrows()},
         "turnover_per_rebalance": {k: round(v, 4) for k, v in result.turnover.items()},
-        "variants": {name: {"target": v.target, "feature_set": v.feature_set}
+        "variants": {name: {"target": v.target, "feature_set": v.feature_set,
+                            "horizons": list(_horizons(v)), "weighting": v.weighting,
+                            "smoothing": v.score_smoothing_days, "rebalance_every": v.backtest_rebalance_every}
                      for name, v in result.variants.items()},
     }
     if result.ic is not None and len(result.ic):
@@ -134,10 +136,26 @@ LIVE = "A Live Einstellung"
 FEATURE_SET_NAMES = {"base": "Kursmerkmale", "sector": "Kurs + Branchenmerkmale"}
 
 
-def model_label(target: str, feature_set: str) -> str:
-    """Lesbarer Name eines Modells, z.B. 'Rendite je Risiko' oder 'Rendite je Risiko, Kurs + Branchenmerkmale'."""
-    label = TARGET_KINDS[target]
-    return label if feature_set == "base" else f"{label}, {FEATURE_SET_NAMES.get(feature_set, feature_set)}"
+def _horizons(v: Settings) -> tuple[int, ...]:
+    return tuple(v.ensemble_horizons) or (v.horizon_days,)
+
+
+def _score_key(v: Settings) -> tuple:
+    """Alles, was die Punktzahl einer Variante bestimmt."""
+    return (v.target, v.feature_set, _horizons(v), max(v.score_smoothing_days, 1))
+
+
+def model_label(target: str, feature_set: str = "base", horizons: tuple[int, ...] = (),
+                smoothing: int = 1, default_h: int = 20) -> str:
+    """Lesbarer Name eines Modells, z.B. 'Rendite je Risiko, Kurs + Branchenmerkmale'."""
+    parts = [TARGET_KINDS[target]]
+    if feature_set != "base":
+        parts.append(FEATURE_SET_NAMES.get(feature_set, feature_set))
+    if horizons and tuple(horizons) != (default_h,):
+        parts.append("Horizonte " + "/".join(str(h) for h in horizons))
+    if smoothing > 1:
+        parts.append(f"geglättet {smoothing} Tage")
+    return ", ".join(parts)
 
 
 def experiment_variants(name: str, settings: Settings = SETTINGS) -> dict[str, Settings]:
@@ -149,6 +167,12 @@ def experiment_variants(name: str, settings: Settings = SETTINGS) -> dict[str, S
     experiments = {
         "grenzen": lambda: default_variants(settings),
         "branche": lambda: {LIVE: live, "B + Branchenmerkmale": replace(live, feature_set="sector")},
+        "horizonte": lambda: {LIVE: live, "B + Horizonte 5/20/60": replace(live, ensemble_horizons=(5, 20, 60))},
+        "gewichtung": lambda: {LIVE: live, "B + Gewichtung nach Risiko": replace(live, weighting="inverse_vol")},
+        "glaettung": lambda: {LIVE: live,
+                              "B + Glättung 5 Tage": replace(live, score_smoothing_days=5),
+                              "C + Glättung 5 Tage, wöchentlich": replace(live, score_smoothing_days=5,
+                                                                          backtest_rebalance_every=5)},
     }
     if name not in experiments:
         raise ValueError(f"Unbekanntes Experiment '{name}'. Möglich: {', '.join(experiments)}")
@@ -234,32 +258,47 @@ def run_backtest(
         sector_table = assign_sectors(close, prices.close[etfs])
 
     X = build_features(close, volume, mask=membership, sectors=sector_table)
-    # Ein Modell je Kombination aus Lernziel und Merkmalssatz, Varianten teilen es sich
-    def key(v: Settings) -> tuple[str, str]:
-        return (v.target, v.feature_set)
-    keys = sorted({key(v) for v in variants.values()})
-    targets = sorted({k[0] for k in keys})
-    target_rows = {t: build_target(close, horizon, t, mask=membership) for t in targets}
-    data = {k: X[feature_columns(k[1])].join(target_rows[k[0]], how="left") for k in keys}
     dates = X.index.get_level_values("date").unique().sort_values()
+    date_level = X.index.get_level_values("date")
+
+    # Modelle: eines je (Lernziel, Merkmalssatz, Horizont). Varianten teilen sich Modelle.
+    # Eine Punktzahl ("score_key") kann aus mehreren Horizonten gemittelt und über
+    # mehrere Tage geglättet sein.
+    units = sorted({(v.target, v.feature_set, h) for v in variants.values() for h in _horizons(v)})
+    y_all = {(t, h): build_target(close, h, t, mask=membership).reindex(X.index)
+             for t, h in {(u[0], u[2]) for u in units}}
+    score_keys = sorted({_score_key(v) for v in variants.values()})
     daily_ret = close.pct_change(fill_method=None)
+    vol_63 = daily_ret.rolling(63).std()            # für die Gewichtung nach Risiko
     future_ret = close.shift(-horizon) / close - 1   # nur für die IC Messung, nie fürs Training
 
     start = settings.backtest_min_train_days
-    if len(dates) < start + horizon + 20:
+    max_h = max(u[2] for u in units)
+    if len(dates) < start + max_h + 20:
         raise ValueError(
             f"Zu wenig Historie für den Backtest: {len(dates)} Tage mit Merkmalen, "
-            f"benötigt mindestens {start + horizon + 20}."
+            f"benötigt mindestens {start + max_h + 20}."
         )
 
-    date_level = X.index.get_level_values("date")
     books = {name: _Book(v) for name, v in variants.items()}
     boosters: dict = {}
+    predictions: dict = {}  # (unit, Tag) -> Punktzahlen, gilt bis zum nächsten Training
     n_retrains = 0
     ic_rows = []
     # Vola Grenze für IC Messung und fairen Vergleich: aus den Varianten, sonst Standardwert
     vol_cut = next((v.vol_exclude_top for v in variants.values() if v.vol_exclude_top),
                    settings.backtest_vol_exclude_top)
+
+    def predict(unit, day) -> pd.Series:
+        if (unit, day) not in predictions:
+            predictions[(unit, day)] = ml.predict(boosters[unit], X.xs(day, level="date"))
+        return predictions[(unit, day)]
+
+    def model_score(target, feature_set, hs, day) -> pd.Series:
+        parts = [predict((target, feature_set, h), day) for h in hs]
+        if len(parts) == 1:
+            return parts[0]
+        return pd.concat([p.rank(pct=True) for p in parts], axis=1).mean(axis=1)  # Ränge mitteln
 
     for i in range(start, len(dates) - 1):
         today, tomorrow = dates[i], dates[i + 1]
@@ -267,30 +306,40 @@ def run_backtest(
 
         # 1. Modelle (neu) trainieren, nur mit Zielwerten, die heute schon bekannt sind
         if not boosters or step % settings.backtest_retrain_every == 0:
-            cutoff = dates[i - horizon]
-            for k in keys:
-                train_rows = data[k][date_level <= cutoff].dropna(subset=["target"])
-                boosters[k] = ml.train(train_rows[feature_columns(k[1])], train_rows["target"])
+            predictions.clear()
+            for unit in units:
+                target, feature_set, h = unit
+                y = y_all[(target, h)]
+                sel = (date_level <= dates[i - h]) & y.notna().to_numpy()
+                boosters[unit] = ml.train(X.loc[sel, feature_columns(feature_set)], y[sel])
             n_retrains += 1
             log.info("Backtest: Training %d am %s", n_retrains, today.date())
+        else:
+            for k in [k for k in predictions if k[1] < dates[max(i - 10, 0)]]:
+                del predictions[k]  # alte Tage werden nicht mehr gebraucht
 
-        X_today = None
-        scores: dict[str, pd.Series] = {}
+        X_today = X.xs(today, level="date")
+        scores: dict = {}
 
-        def today_scores(k: tuple[str, str]) -> pd.Series:
-            nonlocal X_today
-            if X_today is None:
-                X_today = X.xs(today, level="date")
-            if k not in scores:
-                scores[k] = ml.predict(boosters[k], X_today)
-            return scores[k]
+        def today_scores(sk) -> pd.Series:
+            if sk not in scores:
+                target, feature_set, hs, smooth = sk
+                if smooth <= 1:
+                    scores[sk] = model_score(target, feature_set, hs, today)
+                else:
+                    # Glättung: Durchschnitt der Ränge der letzten `smooth` Handelstage
+                    days = dates[max(i - smooth + 1, 0): i + 1]
+                    ranks = [model_score(target, feature_set, hs, d).rank(pct=True) for d in days]
+                    scores[sk] = pd.concat(ranks, axis=1).reindex(X_today.index).mean(axis=1)
+            return scores[sk]
 
         # 2. Vorhersagequalität messen (alle 10 Handelstage, solange die Zukunft bekannt ist)
         if step % 10 == 0 and i + horizon < len(dates):
-            for k in keys:
-                sc = today_scores(k)
+            for sk in score_keys:
+                sc = today_scores(sk)
                 fut = future_ret.loc[today].reindex(sc.index)
-                row = {"date": today, "target": k[0], "model": model_label(*k), "IC": _rank_corr(sc, fut)}
+                row = {"date": today, "target": sk[0], "model": model_label(*sk, default_h=horizon),
+                       "IC": _rank_corr(sc, fut)}
                 if vol_cut:
                     calm = X_today["vol_63"] <= 1 - vol_cut
                     row["IC ruhigere Aktien"] = _rank_corr(sc[calm], fut[calm])
@@ -302,11 +351,12 @@ def run_backtest(
             # 3. Umschichten, wenn diese Variante an der Reihe ist
             cost = 0.0
             if step % s.backtest_rebalance_every == 0:
-                sc = today_scores(key(s))
+                sc = today_scores(_score_key(s))
                 candidates = filter_candidates(X_today, close.loc[today], s.min_price, s.vol_exclude_top)
                 chosen = select_portfolio(sc.loc[candidates.index], book.weights[book.weights > 0].index,
                                           s.top_n, s.keep_rank, sectors=sectors, max_per_sector=s.max_per_sector)
-                new_weights = pd.Series(target_weights(chosen, s.max_weight, s.cash_buffer))
+                new_weights = pd.Series(target_weights(chosen, s.max_weight, s.cash_buffer,
+                                                       method=s.weighting, vol=vol_63.loc[today]), dtype=float)
                 turnover = new_weights.sub(book.weights, fill_value=0).abs().sum()
                 book.turnovers.append(turnover)
                 cost = turnover * s.cost_bps / 10_000
@@ -368,7 +418,8 @@ def write_report(result: BacktestResult, settings: Settings = SETTINGS, name: st
     fmt["Umsatz p.a."] = [f"{yearly_turnover[n]:.0%}" if n in yearly_turnover else "" for n in fmt.index]
 
     variant_lines = "\n".join(
-        f"* **{name}**: Lernziel: {TARGET_KINDS[v.target]}, Merkmale: {FEATURE_SET_NAMES[v.feature_set]}, "
+        f"* **{name}**: {model_label(*_score_key(v), default_h=settings.horizon_days)}, "
+        f"{WEIGHTINGS[v.weighting]}, "
         f"Umschichtung alle {v.backtest_rebalance_every} Handelstage, "
         f"Branchengrenze: {v.max_per_sector or 'keine'}, "
         f"Vola Grenze: {f'oberste {v.vol_exclude_top:.0%} ausgeschlossen' if v.vol_exclude_top else 'keine'}"

@@ -108,3 +108,35 @@ def test_second_run_same_day_trades_nothing(prices, tmp_project):
     assert first["rebalanced"] and first["orders"]
     assert not second["rebalanced"] and not second["retrained"] and second["orders"] == []
     assert broker.positions() == positions_after_first
+
+
+def test_all_new_options_live(prices, tmp_project):
+    """Alle neuen Optionen eingeschaltet: Branchenmerkmale, 3 Horizonte, Risikogewichtung, Glättung."""
+    import numpy as np
+    from bot import config, model as ml
+    from bot.data import PriceData
+    from bot.features import SECTOR_ETFS
+
+    rng = np.random.default_rng(2)
+    etf = pd.DataFrame(50 * np.exp(np.cumsum(rng.normal(0, 0.01, (len(prices.close), len(SECTOR_ETFS))), axis=0)),
+                       index=prices.close.index, columns=list(SECTOR_ETFS))
+    full = PriceData(prices.close.join(etf), prices.volume.join(etf * 0 + 1e6))
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    today = prices.close.index[-1].date()
+    broker = SimulatedBroker(cash=100_000, prices=prices.close.iloc[-1].to_dict())
+
+    # Zuerst mit den heutigen Live Einstellungen
+    base = replace(SETTINGS, top_n=20, keep_rank=30, history_years=10)
+    run(broker, make_loader(full), universe, today, base)
+    assert not (tmp_project / "models" / "model_h5.txt").exists()
+
+    # Dann alles einschalten: muss neu trainieren, weil sich das Modell ändert
+    new = replace(base, feature_set="sector", ensemble_horizons=(5, 20, 60),
+                  weighting="inverse_vol", score_smoothing_days=5)
+    out = run(broker, make_loader(full), universe, date.fromordinal(today.toordinal() + 1), new)
+    assert out["retrained"] and out["rebalanced"]
+    assert (tmp_project / "models" / "model_h5.txt").exists() and (tmp_project / "models" / "model_h60.txt").exists()
+    assert ml.saved_horizons() == [5, 20, 60] and "sector_mom_63" in ml.saved_features()
+    values = pd.Series(broker.positions())
+    assert len(values) == 20 and values.max() / values.min() > 1.2   # nicht mehr gleich gewichtet
+    assert not any(e in values.index for e in SECTOR_ETFS)           # ETFs werden nie gekauft
