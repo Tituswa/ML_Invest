@@ -1,0 +1,36 @@
+{
+  "trained_at": "2026-12-07T18:15:05+00:00",
+  "features": [
+    "ret_5",
+    "ret_21",
+    "ret_63",
+    "ret_126",
+    "mom_12_1",
+    "vol_21",
+    "vol_63",
+    "dist_sma50",
+    "dist_sma200",
+    "rsi_14",
+    "drawdown_252",
+    "volume_trend"
+  ],
+  "feature_importance": {
+    "vol_63": 0.147,
+    "mom_12_1": 0.142,
+    "ret_63": 0.129,
+    "drawdown_252": 0.103,
+    "ret_126": 0.094,
+    "vol_21": 0.091,
+    "dist_sma200": 0.086,
+    "dist_sma50": 0.068,
+    "ret_21": 0.054,
+    "rsi_14": 0.045,
+    "volume_trend": 0.024,
+    "ret_5": 0.016
+  },
+  "rows": 606647,
+  "target": "risk_adjusted",
+  "data_from": "2021-12-07",
+  "data_to": "2026-11-05",
+  "n_symbols": 501
+}
