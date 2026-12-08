@@ -151,8 +151,9 @@ python -m bot.backtest --provider yfinance --years 8
    Der Backtest vergleicht automatisch mehrere Varianten, siehe `default_variants` in `bot/backtest.py`.
 3. In `bot/features.py` ein neues Merkmal ergänzen (z.B. Rendite der letzten 10 Tage).
 4. Die Wichtigkeit der Merkmale in `models/model_info.json` ansehen: Was nutzt das Modell am meisten?
-5. Die neuen Optionen in `bot/config.py` ausprobieren: `feature_set`, `ensemble_horizons`, `weighting`
-   und `score_smoothing_days`. Standardmäßig sind sie aus, der Bot handelt also wie bisher.
+5. Die Optionen in `bot/config.py` ausprobieren: `feature_set`, `ensemble_horizons`, `weighting`
+   und `score_smoothing_days`. Live genutzt wird seit dem 08.12.2026 `feature_set = "fundamental"`
+   (Kursmerkmale plus Fundamentaldaten der SEC). Dafür braucht es das GitHub Secret `SEC_USER_AGENT`.
 
 ## Gut zu wissen
 

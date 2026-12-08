@@ -41,3 +41,25 @@ def tmp_project(tmp_path, monkeypatch):
     }.items():
         monkeypatch.setattr(config, name, tmp_path / rel)
     return tmp_path
+
+
+def make_fundamentals(symbols, seed: int = 0) -> pd.DataFrame:
+    """Künstliche SEC Daten (Jahreswerte 2017 bis 2023) für die Testaktien."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for sym in symbols:
+        for year in range(2017, 2024):
+            end, filed = pd.Timestamp(f"{year}-12-31"), pd.Timestamp(f"{year + 1}-02-15")
+            for metric, val in {"net_income": rng.normal(10, 5), "revenue": 100, "gross_profit": rng.uniform(20, 60),
+                                "assets": rng.uniform(150, 250), "liabilities": 100,
+                                "equity": rng.uniform(20, 120), "shares": 10}.items():
+                rows.append((sym, metric, end, filed, float(val)))
+    return pd.DataFrame(rows, columns=["symbol", "metric", "end", "filed", "val"])
+
+
+@pytest.fixture(autouse=True)
+def fake_sec(monkeypatch):
+    """Live nutzt Fundamentaldaten der SEC: in Tests nie ins Internet, sondern künstliche Daten."""
+    from bot import fundamentals
+    monkeypatch.setattr(fundamentals, "load_fundamentals",
+                        lambda symbols, refresh=False: make_fundamentals(sorted(symbols)))

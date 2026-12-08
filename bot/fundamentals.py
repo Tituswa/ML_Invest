@@ -41,7 +41,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from . import config
+from . import cache, config
 
 log = logging.getLogger(__name__)
 
@@ -175,7 +175,7 @@ def load_fundamentals(symbols: list[str], refresh: bool = False) -> pd.DataFrame
     """Aus dem Zwischenspeicher (data/fundamentals.csv.gz, höchstens 7 Tage alt) oder frisch von der SEC."""
     f = _cache_file()
     asked = config.DATA_DIR / "fundamentals_symbols.txt"   # welche Symbole beim letzten Laden angefragt wurden
-    fresh = f.exists() and (time.time() - f.stat().st_mtime) / 86400 < MAX_CACHE_AGE_DAYS
+    fresh = cache.age_days(f) < MAX_CACHE_AGE_DAYS
     if fresh and not refresh and asked.exists() and set(symbols) <= set(asked.read_text().split()):
         return pd.read_csv(f, parse_dates=["end", "filed"])
     try:
@@ -191,6 +191,7 @@ def load_fundamentals(symbols: list[str], refresh: bool = False) -> pd.DataFrame
         gz.write(data.to_csv(index=False, float_format="%.6g").encode())
     f.write_bytes(buf.getvalue())
     asked.write_text("\n".join(sorted(set(symbols))))
+    cache.mark_fresh(f)
     return data
 
 

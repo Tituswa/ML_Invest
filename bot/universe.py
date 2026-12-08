@@ -16,12 +16,11 @@ from __future__ import annotations
 
 import io
 import logging
-import time
 
 import pandas as pd
 import requests
 
-from . import config
+from . import cache, config
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +34,7 @@ def _cache_file():
 
 
 def _cache_age_days() -> float:
-    return (time.time() - _cache_file().stat().st_mtime) / 86400
+    return cache.age_days(_cache_file())
 
 
 def _read_cache() -> pd.DataFrame | None:
@@ -81,6 +80,7 @@ def load_sp500_table(refresh: bool = False) -> pd.DataFrame:
             raise ValueError(f"Nur {len(table)} Ticker gefunden, das ist verdächtig wenig.")
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)
         table.to_csv(_cache_file(), index=False)
+        cache.mark_fresh(_cache_file())
         log.info("S&P 500 Liste aktualisiert: %d Ticker in %d Branchen", len(table), table["sector"].nunique())
         return table
     except Exception as exc:  # noqa: BLE001
@@ -129,7 +129,7 @@ def parse_history(raw: pd.DataFrame) -> pd.DataFrame:
 def load_sp500_history(refresh: bool = False) -> pd.DataFrame:
     """Zusammensetzung des Index je Änderungstag (Zwischenspeicher oder frisch geladen)."""
     f = _history_file()
-    if f.exists() and not refresh and (time.time() - f.stat().st_mtime) / 86400 < MAX_CACHE_AGE_DAYS:
+    if not refresh and cache.age_days(f) < MAX_CACHE_AGE_DAYS:
         return parse_history(pd.read_csv(f))
     try:
         response = requests.get(HISTORY_URL, timeout=60)
@@ -140,6 +140,7 @@ def load_sp500_history(refresh: bool = False) -> pd.DataFrame:
             raise ValueError("Datei mit der Indexhistorie sieht unvollständig aus.")
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)
         raw.to_csv(f, index=False)
+        cache.mark_fresh(f)
         log.info("Indexhistorie geladen: %d Stände von %s bis %s", len(history),
                  history["date"].min().date(), history["date"].max().date())
         return history

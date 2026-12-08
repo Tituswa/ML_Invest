@@ -4,7 +4,11 @@ from dataclasses import replace
 import pandas as pd
 
 from bot.backtest import default_variants, run_backtest, write_report
-from bot.config import SETTINGS
+from bot.config import SETTINGS as LIVE_SETTINGS
+
+# Die Backtest Mechanik wird mit reinen Kursmerkmalen getestet (ohne Fundamentaldaten),
+# der Fundamental Fall hat eigene Tests weiter unten.
+SETTINGS = replace(LIVE_SETTINGS, feature_set="base")
 
 
 def test_backtest_runs(prices, tmp_project):
@@ -103,7 +107,7 @@ def test_backtest_main_end_to_end(prices, tmp_project, monkeypatch):
         return PriceData(close[cols], prices.volume.reindex(columns=cols).fillna(1e6))
 
     monkeypatch.setattr(bt, "load_prices", fake_load)
-    small = replace(bt.SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300, backtest_retrain_every=126)
+    small = replace(SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300, backtest_retrain_every=126)
     monkeypatch.setattr(bt, "SETTINGS", small)
     monkeypatch.setattr(bt, "experiment_variants", lambda name, settings=small: {
         bt.LIVE: small, "B + Branchenmerkmale": replace(small, feature_set="sector")})

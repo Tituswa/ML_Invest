@@ -53,8 +53,10 @@ class Settings:
                                 # Der Backtest vergleicht immer beide, egal was hier steht.
 
     # Zeitplan
-    feature_set: str = "base"   # "base" = 12 Kursmerkmale, "sector" = zusätzlich 6 Merkmale im
-                                # Vergleich zur eigenen Branche (Backtest Schritt 3)
+    feature_set: str = "fundamental"  # "base" = 12 Kursmerkmale, "sector" = zusätzlich 6 Branchenmerkmale,
+                                      # "fundamental" = zusätzlich 6 Merkmale aus SEC Daten.
+                                      # Umgestellt am 08.12.2026 nach Backtest Schritt 4 und Prüfzeitraum 2026
+                                      # (Sharpe 0,74 statt 0,65 bzw. 0,82 statt 0,74). Zurück: "base"
     ensemble_horizons: tuple[int, ...] = ()  # leer = ein Modell mit horizon_days. Z.B. (5, 20, 60):
                                              # drei Modelle, deren Ranglisten gemittelt werden
     weighting: str = "equal"    # "equal" = gleich gewichtet, "inverse_vol" = ruhige Aktien höher

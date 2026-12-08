@@ -4,6 +4,8 @@ import pytest
 
 from bot import fundamentals as fu
 
+REAL_LOAD = fu.load_fundamentals  # conftest ersetzt load_fundamentals in jedem Test, hier brauchen wir das Original
+
 
 def fake_facts(scale: float = 1.0) -> dict:
     """Eine Firma im Format der SEC companyfacts Schnittstelle: zwei Geschäftsjahre."""
@@ -104,9 +106,9 @@ def test_download_with_fake_sec(tmp_project, monkeypatch):
             return Resp(fake_facts(), 200 if "0000000001" in url else 404)
 
     monkeypatch.setattr(fu.requests, "Session", Session)
-    data = fu.load_fundamentals(["AAA", "BBB", "GONE"])
+    data = REAL_LOAD(["AAA", "BBB", "GONE"])
     assert set(data["symbol"]) == {"AAA"}
     assert all(h["User-Agent"] == "Test Projekt test@example.org" for h in seen_headers)
     # zweiter Aufruf kommt aus dem Zwischenspeicher
     seen_headers.clear()
-    assert len(fu.load_fundamentals(["AAA", "BBB"])) == len(data) and not seen_headers
+    assert len(REAL_LOAD(["AAA", "BBB"])) == len(data) and not seen_headers
