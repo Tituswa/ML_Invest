@@ -134,3 +134,48 @@ def test_new_options_in_backtest(prices, tmp_project):
     write_report(result, settings)
     text = (tmp_project / "reports" / "backtest.md").read_text()
     assert "Horizonte 5/20/60" in text and "geglättet 5 Tage" in text and "nach Risiko gewichtet" in text
+
+
+def test_backtest_main_fundamental_experiment(prices, tmp_project, monkeypatch):
+    """Experiment 'fundamental': lädt unbereinigte Kurse und SEC Daten, vergleicht auf gleichen Aktien."""
+    import bot.backtest as bt
+    import bot.fundamentals as fu
+    from bot import universe
+    from bot.data import PriceData
+
+    stocks = [c for c in prices.close.columns if c != "SPY"]
+    raw_hist = pd.DataFrame({"date": ["2015-01-02"], "tickers": [",".join(stocks)]})
+    monkeypatch.setattr(universe, "load_sp500_history", lambda refresh=False: universe.parse_history(raw_hist))
+    monkeypatch.setattr(universe, "load_sp500_sectors", lambda refresh=False: {s: "Energy" for s in stocks})
+
+    rng = np.random.default_rng(4)
+    rows = []
+    for sym in stocks[:30]:                                    # 10 Aktien ohne SEC Daten
+        for year in range(2019, 2024):
+            end, filed = f"{year}-12-31", f"{year + 1}-02-15"
+            for metric, val in {"net_income": rng.normal(10, 5), "revenue": 100, "gross_profit": rng.uniform(20, 60),
+                                "assets": rng.uniform(150, 250), "liabilities": 100, "equity": rng.uniform(20, 120),
+                                "shares": 10}.items():
+                rows.append((sym, metric, end, filed, val))
+    fund = pd.DataFrame(rows, columns=["symbol", "metric", "end", "filed", "val"])
+    fund["end"], fund["filed"] = pd.to_datetime(fund["end"]), pd.to_datetime(fund["filed"])
+    monkeypatch.setattr(fu, "load_fundamentals", lambda symbols, refresh=False: fund)
+
+    adjustments = []
+
+    def fake_load(symbols, start, end=None, provider="alpaca", adjustment="all"):
+        adjustments.append(adjustment)
+        cols = [c for c in symbols if c in prices.close.columns]
+        return PriceData(prices.close[cols], prices.volume[cols])
+
+    monkeypatch.setattr(bt, "load_prices", fake_load)
+    small = replace(bt.SETTINGS, top_n=10, keep_rank=20, backtest_min_train_days=300, backtest_retrain_every=126)
+    monkeypatch.setattr(bt, "SETTINGS", small)
+    monkeypatch.setattr(bt, "experiment_variants", lambda name, settings=small: {
+        bt.LIVE: small, "B + Fundamentaldaten": replace(small, feature_set="fundamental")})
+    bt.main(["--experiment", "fundamental"])
+
+    assert adjustments == ["all", "raw"]
+    text = (tmp_project / "reports" / "backtest.md").read_text()
+    assert "B + Fundamentaldaten" in text and "Fairer Vergleich für Fundamentaldaten" in text
+    assert "Kurs + Fundamentalmerkmale" in text

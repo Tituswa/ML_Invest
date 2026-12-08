@@ -66,9 +66,15 @@ SECTOR_FEATURE_COLUMNS = [
     "dist_sma200_rel",
     "sector_mom_63",
 ]
+# Fundamentalmerkmale (feature_set="fundamental"), berechnet in fundamentals.py
+FUNDAMENTAL_FEATURE_COLUMNS = [
+    "fund_earnings_yield", "fund_book_to_market", "fund_roe",
+    "fund_gross_margin", "fund_asset_growth", "fund_leverage",
+]
 FEATURE_SETS = {
     "base": FEATURE_COLUMNS,
     "sector": FEATURE_COLUMNS + SECTOR_FEATURE_COLUMNS,
+    "fundamental": FEATURE_COLUMNS + FUNDAMENTAL_FEATURE_COLUMNS,
 }
 
 
@@ -170,7 +176,8 @@ def _apply_mask(wide: pd.DataFrame, mask: pd.DataFrame | None) -> pd.DataFrame:
 
 
 def build_features(close: pd.DataFrame, volume: pd.DataFrame, mask: pd.DataFrame | None = None,
-                   sectors: pd.DataFrame | None = None) -> pd.DataFrame:
+                   sectors: pd.DataFrame | None = None,
+                   fundamentals: dict[str, pd.DataFrame] | None = None) -> pd.DataFrame:
     """
     Berechnet alle Merkmale als Ränge (0 bis 1) pro Tag.
 
@@ -179,6 +186,8 @@ def build_features(close: pd.DataFrame, volume: pd.DataFrame, mask: pd.DataFrame
           Kurse davor werden trotzdem für die Berechnung genutzt (z.B. Momentum).
     sectors: optional Branche je Tag und Aktie (aus assign_sectors). Dann kommen
           die Spalten SECTOR_FEATURE_COLUMNS dazu.
+    fundamentals: optional rohe Fundamentalmerkmale (aus fundamentals.fundamental_features).
+          Dann kommen die Spalten FUNDAMENTAL_FEATURE_COLUMNS dazu (fehlend = 0,5 neutral).
 
     Rückgabe: DataFrame mit Index (date, symbol) und den Spalten FEATURE_COLUMNS.
     Zeilen, bei denen ein Merkmal fehlt (z.B. zu kurze Historie), werden entfernt.
@@ -194,7 +203,16 @@ def build_features(close: pd.DataFrame, volume: pd.DataFrame, mask: pd.DataFrame
     if sectors is not None:
         extra = pd.concat(_sector_features(raw, sectors, mask), axis=1).reindex(features.index)
         features = features.join(extra.fillna(0.5))
-        columns = FEATURE_COLUMNS + SECTOR_FEATURE_COLUMNS
+        columns = columns + SECTOR_FEATURE_COLUMNS
+    if fundamentals is not None:
+        fund_parts = []
+        for name in FUNDAMENTAL_FEATURE_COLUMNS:
+            wide = _apply_mask(fundamentals[name].replace([np.inf, -np.inf], np.nan)
+                               .reindex(index=close.index, columns=close.columns), mask)
+            fund_parts.append(_to_long(wide.rank(axis=1, pct=True), name))
+        extra = pd.concat(fund_parts, axis=1).reindex(features.index)
+        features = features.join(extra.fillna(0.5))
+        columns = columns + FUNDAMENTAL_FEATURE_COLUMNS
     return features[columns].sort_index()
 
 

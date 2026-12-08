@@ -133,7 +133,8 @@ def summary(result: BacktestResult) -> dict:
 
 
 LIVE = "A Live Einstellung"
-FEATURE_SET_NAMES = {"base": "Kursmerkmale", "sector": "Kurs + Branchenmerkmale"}
+FEATURE_SET_NAMES = {"base": "Kursmerkmale", "sector": "Kurs + Branchenmerkmale",
+                     "fundamental": "Kurs + Fundamentalmerkmale"}
 
 
 def _horizons(v: Settings) -> tuple[int, ...]:
@@ -178,6 +179,8 @@ def experiment_variants(name: str, settings: Settings = SETTINGS) -> dict[str, S
             "E + Glättung 5 Tage": replace(live, score_smoothing_days=5),
             "F + Glättung 5 Tage, wöchentlich": replace(live, score_smoothing_days=5, backtest_rebalance_every=5),
         },
+        # Schritt 4: beide Varianten laufen nur auf Aktien mit Fundamentaldaten (siehe main)
+        "fundamental": lambda: {LIVE: live, "B + Fundamentaldaten": replace(live, feature_set="fundamental")},
         "glaettung": lambda: {LIVE: live,
                               "B + Glättung 5 Tage": replace(live, score_smoothing_days=5),
                               "C + Glättung 5 Tage, wöchentlich": replace(live, score_smoothing_days=5,
@@ -235,6 +238,7 @@ def run_backtest(
     sectors: dict[str, str] | None = None,
     variants: dict[str, Settings] | None = None,
     membership: pd.DataFrame | None = None,
+    fundamentals: dict[str, pd.DataFrame] | None = None,
 ) -> BacktestResult:
     """
     Rechnet eine oder mehrere Varianten gleichzeitig.
@@ -266,7 +270,11 @@ def run_backtest(
             raise ValueError("Für Branchenmerkmale fehlen die Kurse der Branchen ETFs.")
         sector_table = assign_sectors(close, prices.close[etfs])
 
-    X = build_features(close, volume, mask=membership, sectors=sector_table)
+    if any(v.feature_set == "fundamental" for v in variants.values()) and fundamentals is None:
+        raise ValueError("Für den Merkmalssatz 'fundamental' fehlen die Fundamentaldaten.")
+    X = build_features(close, volume, mask=membership, sectors=sector_table,
+                       fundamentals=fundamentals if any(v.feature_set == "fundamental"
+                                                        for v in variants.values()) else None)
     dates = X.index.get_level_values("date").unique().sort_values()
     date_level = X.index.get_level_values("date")
 
@@ -541,6 +549,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     variants = None if args.only_current else experiment_variants(args.experiment)
     needs_etfs = bool(variants) and any(v.feature_set == "sector" for v in variants.values())
+    needs_fund = bool(variants) and any(v.feature_set == "fundamental" for v in variants.values())
     start = (today_ny() - pd.DateOffset(years=args.years)).tz_localize(None).normalize()
     membership, note = None, "Nur heutige Indexmitglieder (Survivorship Bias: Firmen, die herausgefallen sind, fehlen)"
     if args.universe == "historical":
@@ -566,7 +575,29 @@ def main(argv: list[str] | None = None) -> None:
                 + (f" (z.B. {', '.join(missing[:15])})" if missing else "") + ".")
         log.info(note)
 
-    result = run_backtest(prices, sectors=load_sp500_sectors(), variants=variants, membership=membership)
+    fund_features = None
+    if needs_fund:
+        from .fundamentals import coverage_mask, fundamental_features, load_fundamentals
+        stocks = prices.close.drop(columns=extra, errors="ignore")
+        fund = load_fundamentals(list(stocks.columns))
+        # Börsenwert braucht unbereinigte Kurse (die Aktienanzahl in den Meldungen ist unbereinigt)
+        raw = load_prices(list(stocks.columns), start=start, end=end, provider=args.provider, adjustment="raw")
+        close_raw = raw.close.reindex(index=stocks.index, columns=stocks.columns)
+        fund_features = fundamental_features(fund, close_raw)
+        has_fund = coverage_mask(fund_features)
+        base_mask = membership if membership is not None else pd.DataFrame(True, index=stocks.index,
+                                                                            columns=stocks.columns)
+        member_days = int(base_mask.to_numpy().sum())
+        membership = base_mask & has_fund.reindex_like(base_mask).fillna(False)
+        share = membership.to_numpy().sum() / max(member_days, 1)
+        note += (f" Fairer Vergleich für Fundamentaldaten: beide Varianten nur auf Aktien mit Fundamentaldaten "
+                 f"({share:.0%} der Mitgliedstage, {fund['symbol'].nunique()} Firmen mit Daten der SEC). "
+                 "Firmen, die es nicht mehr gibt, fehlen dabei meist, das Gesamtergebnis ist also wieder "
+                 "etwas geschönt. Aussagekräftig ist der Vergleich der Varianten untereinander.")
+        log.info(note)
+
+    result = run_backtest(prices, sectors=load_sp500_sectors(), variants=variants, membership=membership,
+                          fundamentals=fund_features)
     result.universe_note = note
     result.holdout_hidden = not args.reveal_holdout
     write_report(result, name=args.name)
