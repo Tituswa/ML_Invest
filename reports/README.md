@@ -1,71 +1,49 @@
 # Status des ML Trading Bots
 
-_Letzter Lauf: 2026-12-07 18:15 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
+_Letzter Lauf: 2026-12-08 16:01 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 ## Überblick
 
-* Depotwert: **99,986.40 $**
-* Davon Bargeld: 71,288.43 $
-* Rendite seit Start (2026-12-04): **+0.00%**
-* SPY im gleichen Zeitraum: **+0.00%**
+* Depotwert: **99,165.46 $**
+* Davon Bargeld: 2,000.19 $
+* Rendite seit Start (2026-12-04): **-0.82%**
+* SPY im gleichen Zeitraum: **-0.95%**
+
+![Depotwert gegen SPY, beide starten bei 100](performance.svg)
 
 ## Hinweise zu diesem Lauf
 
-* Modell neu trainiert mit 606,647 Zeilen.
-* Umschichtung: 20 Orders, Zieldepot mit 20 Aktien.
+* Keine Umschichtung fällig (Rhythmus: alle 14 Tage).
 
 ## Aktuelle Positionen
 
 | Aktie | Wert ($) | Anteil | Branche |
 | --- | --- | --- | --- |
-| MRNA | 4,897.27 | 4.9% | Health Care |
-| OKTA | 4,895.48 | 4.9% | Information Technology |
-| DUK | 4,084.56 | 4.1% | Utilities |
-| STX | 3,566.17 | 3.6% | Information Technology |
-| HUM | 3,436.08 | 3.4% | Health Care |
-| VEEV | 2,814.70 | 2.8% | Health Care |
-| O | 2,766.90 | 2.8% | Real Estate |
-| MPC | 2,236.80 | 2.2% | Energy |
+| OKTA | 5,313.18 | 5.4% | Information Technology |
+| CRWD | 5,188.18 | 5.2% | Information Technology |
+| CMS | 4,873.25 | 4.9% | Utilities |
+| FE | 4,871.06 | 4.9% | Utilities |
+| DUK | 4,869.87 | 4.9% | Utilities |
+| INVH | 4,865.43 | 4.9% | Real Estate |
+| MRNA | 4,861.47 | 4.9% | Health Care |
+| PPL | 4,854.57 | 4.9% | Utilities |
+| FRT | 4,852.03 | 4.9% | Real Estate |
+| O | 4,847.98 | 4.9% | Real Estate |
+| UDR | 4,832.73 | 4.9% | Real Estate |
+| HPQ | 4,821.63 | 4.9% | Information Technology |
+| PSX | 4,818.93 | 4.9% | Energy |
+| CRL | 4,811.79 | 4.9% | Health Care |
+| VEEV | 4,802.99 | 4.8% | Health Care |
+| STX | 4,798.59 | 4.8% | Information Technology |
+| VLO | 4,766.69 | 4.8% | Energy |
+| MPC | 4,756.20 | 4.8% | Energy |
+| HUM | 4,741.03 | 4.8% | Health Care |
+| BE | 4,617.68 | 4.7% | Industrials |
 
 ## Orders dieses Laufs
 
-| Aktie | Richtung | Betrag ($) | Komplett | Status |
-| --- | --- | --- | --- | --- |
-| MRNA | Kauf | 4,900.00 |  | submitted |
-| DUK | Kauf | 4,900.00 |  | submitted |
-| HUM | Kauf | 4,900.00 |  | submitted |
-| OKTA | Kauf | 4,900.00 |  | submitted |
-| VEEV | Kauf | 4,900.00 |  | submitted |
-| STX | Kauf | 4,900.00 |  | submitted |
-| MPC | Kauf | 4,900.00 |  | submitted |
-| O | Kauf | 4,900.00 |  | submitted |
-| PSX | Kauf | 4,900.00 |  | submitted |
-| PPL | Kauf | 4,900.00 |  | submitted |
-| CRWD | Kauf | 4,900.00 |  | submitted |
-| CMS | Kauf | 4,900.00 |  | submitted |
-| HPQ | Kauf | 4,900.00 |  | submitted |
-| CRL | Kauf | 4,900.00 |  | submitted |
-| FE | Kauf | 4,900.00 |  | submitted |
-| UDR | Kauf | 4,900.00 |  | submitted |
-| INVH | Kauf | 4,900.00 |  | submitted |
-| FRT | Kauf | 4,900.00 |  | submitted |
-| VLO | Kauf | 4,900.00 |  | submitted |
-| BE | Kauf | 4,900.00 |  | submitted |
+_Heute keine Orders._
 
-## Top 10 laut Modell (letzte Umschichtung)
-
-| Aktie | Punktzahl |
-| --- | --- |
-| MRNA | 0.5848 |
-| DUK | 0.583 |
-| HUM | 0.5792 |
-| OKTA | 0.575 |
-| VEEV | 0.5743 |
-| STX | 0.5691 |
-| MPC | 0.5687 |
-| O | 0.5686 |
-| PSX | 0.567 |
-| PPL | 0.5665 |
 
 ## Modell
 

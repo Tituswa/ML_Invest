@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" width="720" height="340" role="img" aria-label="Depotwert des ML Bots gegen SPY, Start gleich 100">
+<style>
+  svg { --ring: #ffffff; } .surface { fill: #ffffff; } .grid { stroke: #e6e6e6; } .axis { stroke: #cccccc; }
+  .t1 { fill: #191919; } .t2 { fill: #666666; }
+  .s1 { stroke: #257de0; } .s2 { stroke: #f47230; } .k1 { fill: #257de0; } .k2 { fill: #f47230; }
+  .leader { stroke: #999999; }
+  @media (prefers-color-scheme: dark) {
+    svg { --ring: #191919; } .surface { fill: #191919; } .grid { stroke: #333333; } .axis { stroke: #4d4d4d; }
+    .t1 { fill: #efefef; } .t2 { fill: #9c9c9c; }
+    .s1 { stroke: #338ced; } .s2 { stroke: #e76624; } .k1 { fill: #338ced; } .k2 { fill: #e76624; }
+    .leader { stroke: #777777; }
+  }
+  text { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+</style>
+<rect class="surface" width="720" height="340" rx="8"/>
+<text class="t1" x="56" y="26" font-size="16" font-weight="600">Depotwert gegen SPY (Start = 100)</text>
+<rect class="k1" x="56" y="38" width="14" height="3" rx="1.5"/>
+<text class="t2" x="76" y="44" font-size="12">ML Bot</text>
+<rect class="k2" x="148" y="38" width="14" height="3" rx="1.5"/>
+<text class="t2" x="168" y="44" font-size="12">SPY (S&amp;P 500)</text>
+<line class="grid" x1="56" x2="570" y1="300.0" y2="300.0" stroke-width="1"/>
+<text class="t2" x="48" y="304.0" font-size="11" text-anchor="end">98,5</text>
+<line class="grid" x1="56" x2="570" y1="241.0" y2="241.0" stroke-width="1"/>
+<text class="t2" x="48" y="245.0" font-size="11" text-anchor="end">99</text>
+<line class="grid" x1="56" x2="570" y1="182.0" y2="182.0" stroke-width="1"/>
+<text class="t2" x="48" y="186.0" font-size="11" text-anchor="end">99,5</text>
+<line class="grid" x1="56" x2="570" y1="123.0" y2="123.0" stroke-width="1"/>
+<text class="t2" x="48" y="127.0" font-size="11" text-anchor="end">100</text>
+<line class="grid" x1="56" x2="570" y1="64.0" y2="64.0" stroke-width="1"/>
+<text class="t2" x="48" y="68.0" font-size="11" text-anchor="end">100,5</text>
+<line class="axis" x1="56" x2="570" y1="123.0" y2="123.0" stroke-width="1"/>
+<text class="t2" x="56.0" y="326" font-size="11" text-anchor="middle">04.12.26</text>
+<text class="t2" x="570.0" y="326" font-size="11" text-anchor="middle">07.12.26</text>
+<polyline class="s1" points="56.0,123.0 570.0,152.8" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle class="k1" cx="570.0" cy="152.8" r="4" style="stroke: var(--ring)" stroke-width="2"/>
+<polyline class="s2" points="56.0,123.0 570.0,235.5" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle class="k2" cx="570.0" cy="235.5" r="4" style="stroke: var(--ring)" stroke-width="2"/>
+<rect class="k1" x="584" y="143.8" width="10" height="3" rx="1.5"/>
+<text class="t1" x="598" y="149.8" font-size="12" font-weight="600">ML Bot</text>
+<text class="t2" x="598" y="164.8" font-size="12">−0,3 %</text>
+<rect class="k2" x="584" y="226.5" width="10" height="3" rx="1.5"/>
+<text class="t1" x="598" y="232.5" font-size="12" font-weight="600">SPY (S&amp;P 500)</text>
+<text class="t2" x="598" y="247.5" font-size="12">−1,0 %</text>
+</svg>
