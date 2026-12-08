@@ -179,8 +179,11 @@ def experiment_variants(name: str, settings: Settings = SETTINGS) -> dict[str, S
             "E + Glättung 5 Tage": replace(live, score_smoothing_days=5),
             "F + Glättung 5 Tage, wöchentlich": replace(live, score_smoothing_days=5, backtest_rebalance_every=5),
         },
-        # Schritt 4: beide Varianten laufen nur auf Aktien mit Fundamentaldaten (siehe main)
-        "fundamental": lambda: {LIVE: live, "B + Fundamentaldaten": replace(live, feature_set="fundamental")},
+        # Schritt 4: beide Varianten laufen nur auf Aktien mit Fundamentaldaten (siehe main).
+        # A ist ausdrücklich ohne Fundamentaldaten, weil die Live Einstellung sie seit
+        # dem 08.12.2026 selbst nutzt (sonst wären A und B gleich).
+        "fundamental": lambda: {"A nur Kursmerkmale": replace(live, feature_set="base"),
+                                "B + Fundamentaldaten": replace(live, feature_set="fundamental")},
         "glaettung": lambda: {LIVE: live,
                               "B + Glättung 5 Tage": replace(live, score_smoothing_days=5),
                               "C + Glättung 5 Tage, wöchentlich": replace(live, score_smoothing_days=5,

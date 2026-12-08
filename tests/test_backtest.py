@@ -183,3 +183,12 @@ def test_backtest_main_fundamental_experiment(prices, tmp_project, monkeypatch):
     text = (tmp_project / "reports" / "backtest.md").read_text()
     assert "B + Fundamentaldaten" in text and "Fairer Vergleich für Fundamentaldaten" in text
     assert "Kurs + Fundamentalmerkmale" in text
+
+
+def test_fundamental_experiment_compares_with_and_without_fundamentals():
+    # Die Live Einstellung nutzt selbst Fundamentaldaten: A muss trotzdem ohne sie rechnen
+    from bot.backtest import experiment_variants
+    live = replace(LIVE_SETTINGS, feature_set="fundamental")
+    variants = experiment_variants("fundamental", live)
+    feature_sets = sorted(v.feature_set for v in variants.values())
+    assert feature_sets == ["base", "fundamental"]
