@@ -112,3 +112,18 @@ def test_download_with_fake_sec(tmp_project, monkeypatch):
     # zweiter Aufruf kommt aus dem Zwischenspeicher
     seen_headers.clear()
     assert len(REAL_LOAD(["AAA", "BBB"])) == len(data) and not seen_headers
+
+
+def test_shares_fallback_for_multi_class_companies():
+    """Firmen mit mehreren Aktiengattungen: Aktienanzahl aus der Gewinn je Aktie Rechnung."""
+    facts = fake_facts()
+    del facts["facts"]["dei"]                                   # keine Deckblattangabe
+    facts["facts"]["us-gaap"]["WeightedAverageNumberOfDilutedSharesOutstanding"] = {"units": {"shares": [
+        {"start": "2020-01-01", "end": "2020-12-31", "val": 12, "filed": "2021-02-18"}]}}
+    df = fu.extract_facts(facts)
+    shares = df[df["metric"] == "shares"]
+    assert list(shares["val"]) == [12]
+    df.insert(0, "symbol", "AAA")
+    close_raw = pd.DataFrame({"AAA": [4.0] * 3}, index=pd.bdate_range("2021-03-01", periods=3))
+    f = fu.fundamental_features(df, close_raw)
+    assert f["fund_earnings_yield"]["AAA"].iloc[0] == pytest.approx(20 / 48)

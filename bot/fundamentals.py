@@ -62,7 +62,11 @@ INSTANT_TAGS = {
     "assets": ["Assets"],
     "liabilities": ["Liabilities"],
     "equity": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
-    "shares": ["dei:EntityCommonStockSharesOutstanding", "CommonStockSharesOutstanding"],
+    # Aktienanzahl: Deckblatt, Bilanz, und als Ersatz die durchschnittliche (verwässerte) Anzahl
+    # aus der Gewinn je Aktie Rechnung. Die letzte melden auch Firmen mit mehreren Aktiengattungen
+    # (z.B. META, V, BRK.B), deren Deckblattangabe je Gattung in den Daten der SEC fehlt.
+    "shares": ["dei:EntityCommonStockSharesOutstanding", "CommonStockSharesOutstanding",
+               "WeightedAverageNumberOfDilutedSharesOutstanding"],
 }
 
 from .features import FUNDAMENTAL_FEATURE_COLUMNS  # noqa: E402,F401  (eine gemeinsame Liste)
