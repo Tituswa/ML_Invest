@@ -8,14 +8,14 @@ Angenommene Kosten: 5.0 Basispunkte je Umsatz
 
 | Strategie | Gesamtrendite | Rendite p.a. | Volatilität p.a. | Sharpe Ratio | Max. Verlust (Drawdown) | Umsatz p.a. |
 | --- | --- | --- | --- | --- | --- | --- |
-| A Live Einstellung | 113.4% | 11.5% | 18.5% | 0.68 | -37.4% | 715% |
-| B + Fundamentaldaten | 113.4% | 11.5% | 18.5% | 0.68 | -37.4% | 715% |
+| A nur Kursmerkmale | 137.9% | 13.2% | 17.0% | 0.82 | -37.4% | 980% |
+| B + Fundamentaldaten | 96.1% | 10.1% | 18.6% | 0.61 | -38.2% | 714% |
 | SPY | 200.4% | 17.1% | 19.4% | 0.91 | -33.8% |  |
 | Alle gleich | 152.9% | 14.2% | 20.8% | 0.74 | -39.6% |  |
 | Alle gleich, nur ruhigere 80% | 139.1% | 13.3% | 18.7% | 0.76 | -37.2% |  |
 
 **Varianten:**
-* **A Live Einstellung**: Rendite je Risiko, Kurs + Fundamentalmerkmale, gleich gewichtet, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
+* **A nur Kursmerkmale**: Rendite je Risiko, gleich gewichtet, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
 * **B + Fundamentaldaten**: Rendite je Risiko, Kurs + Fundamentalmerkmale, gleich gewichtet, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
 
 ## Stabilität: Sharpe Ratio je Jahr
@@ -24,8 +24,8 @@ Ein gutes Modell sollte nicht nur in einem einzigen Glücksjahr vorne liegen.
 
 | Strategie | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | besser als Alle gleich |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A Live Einstellung | 2.01 | 0.67 | 1.52 | -0.32 | 0.96 | 0.92 | 0.72 | 2 von 7 |
-| B + Fundamentaldaten | 2.01 | 0.67 | 1.52 | -0.32 | 0.96 | 0.92 | 0.72 | 2 von 7 |
+| A nur Kursmerkmale | 2.65 | 0.51 | 1.87 | -0.14 | 0.54 | 2.11 | 0.61 | 3 von 7 |
+| B + Fundamentaldaten | 1.89 | 0.62 | 1.71 | -0.51 | 0.93 | 0.99 | 0.43 | 1 von 7 |
 | SPY | 2.32 | 0.69 | 2.01 | -0.71 | 1.86 | 1.83 | 0.94 |  |
 | Alle gleich | 2.23 | 0.55 | 2.01 | -0.40 | 1.13 | 1.09 | 0.74 |  |
 | Alle gleich, nur ruhigere 80% | 2.39 | 0.56 | 2.07 | -0.36 | 0.99 | 1.33 | 0.56 |  |
@@ -34,13 +34,15 @@ Ein gutes Modell sollte nicht nur in einem einzigen Glücksjahr vorne liegen.
 
 | Modell | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Rendite je Risiko, Kurs + Fundamentalmerkmale | +0.048 | -0.010 | +0.018 | +0.006 | -0.013 | +0.007 | -0.032 |
+| Rendite je Risiko | -0.010 | -0.048 | +0.035 | +0.036 | -0.040 | -0.010 | -0.025 |
+| Rendite je Risiko, Kurs + Fundamentalmerkmale | +0.050 | -0.011 | +0.019 | +0.005 | -0.013 | +0.010 | -0.036 |
 
 ## Vorhersagequalität des Modells (IC)
 
 | Modell | Ø IC | IC > 0 | Ø IC ruhigere Aktien | IC ruhigere Aktien > 0 | Messungen |
 | --- | --- | --- | --- | --- | --- |
-| Rendite je Risiko, Kurs + Fundamentalmerkmale | +0.004 | 53% | +0.015 | 55% | 174 |
+| Rendite je Risiko | -0.009 | 49% | -0.001 | 49% | 174 |
+| Rendite je Risiko, Kurs + Fundamentalmerkmale | +0.004 | 52% | +0.014 | 55% | 174 |
 
 Der *IC* (Information Coefficient) misst alle 10 Handelstage, wie gut die Rangliste des Modells zur
 tatsächlichen Rendite der folgenden 20 Handelstage passt. Er hängt nicht von den Portfolioregeln ab.
