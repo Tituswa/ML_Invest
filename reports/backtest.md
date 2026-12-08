@@ -8,14 +8,14 @@ Angenommene Kosten: 5.0 Basispunkte je Umsatz
 
 | Strategie | Gesamtrendite | Rendite p.a. | Volatilität p.a. | Sharpe Ratio | Max. Verlust (Drawdown) | Umsatz p.a. |
 | --- | --- | --- | --- | --- | --- | --- |
-| A Live Einstellung | 94.7% | 10.0% | 16.9% | 0.65 | -37.2% | 945% |
-| B + Fundamentaldaten | 127.0% | 12.5% | 18.0% | 0.74 | -34.3% | 747% |
+| A Live Einstellung | 113.4% | 11.5% | 18.5% | 0.68 | -37.4% | 715% |
+| B + Fundamentaldaten | 113.4% | 11.5% | 18.5% | 0.68 | -37.4% | 715% |
 | SPY | 200.4% | 17.1% | 19.4% | 0.91 | -33.8% |  |
-| Alle gleich | 156.1% | 14.4% | 20.9% | 0.75 | -39.9% |  |
-| Alle gleich, nur ruhigere 80% | 142.3% | 13.5% | 18.8% | 0.77 | -37.4% |  |
+| Alle gleich | 152.9% | 14.2% | 20.8% | 0.74 | -39.6% |  |
+| Alle gleich, nur ruhigere 80% | 139.1% | 13.3% | 18.7% | 0.76 | -37.2% |  |
 
 **Varianten:**
-* **A Live Einstellung**: Rendite je Risiko, gleich gewichtet, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
+* **A Live Einstellung**: Rendite je Risiko, Kurs + Fundamentalmerkmale, gleich gewichtet, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
 * **B + Fundamentaldaten**: Rendite je Risiko, Kurs + Fundamentalmerkmale, gleich gewichtet, Umschichtung alle 10 Handelstage, Branchengrenze: 4, Vola Grenze: keine
 
 ## Stabilität: Sharpe Ratio je Jahr
@@ -24,25 +24,23 @@ Ein gutes Modell sollte nicht nur in einem einzigen Glücksjahr vorne liegen.
 
 | Strategie | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | besser als Alle gleich |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A Live Einstellung | 2.09 | 0.41 | 1.65 | -0.31 | 0.60 | 1.71 | 0.42 | 2 von 7 |
-| B + Fundamentaldaten | 2.34 | 0.68 | 1.98 | -0.47 | 0.80 | 1.11 | 0.74 | 2 von 7 |
+| A Live Einstellung | 2.01 | 0.67 | 1.52 | -0.32 | 0.96 | 0.92 | 0.72 | 2 von 7 |
+| B + Fundamentaldaten | 2.01 | 0.67 | 1.52 | -0.32 | 0.96 | 0.92 | 0.72 | 2 von 7 |
 | SPY | 2.32 | 0.69 | 2.01 | -0.71 | 1.86 | 1.83 | 0.94 |  |
-| Alle gleich | 2.23 | 0.55 | 2.00 | -0.37 | 1.11 | 1.11 | 0.77 |  |
-| Alle gleich, nur ruhigere 80% | 2.39 | 0.56 | 2.07 | -0.32 | 0.96 | 1.34 | 0.59 |  |
+| Alle gleich | 2.23 | 0.55 | 2.01 | -0.40 | 1.13 | 1.09 | 0.74 |  |
+| Alle gleich, nur ruhigere 80% | 2.39 | 0.56 | 2.07 | -0.36 | 0.99 | 1.33 | 0.56 |  |
 
 **IC je Jahr:**
 
 | Modell | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Rendite je Risiko | -0.007 | -0.049 | +0.036 | +0.033 | -0.043 | -0.009 | -0.025 |
-| Rendite je Risiko, Kurs + Fundamentalmerkmale | +0.058 | -0.009 | +0.019 | +0.003 | -0.012 | -0.002 | -0.037 |
+| Rendite je Risiko, Kurs + Fundamentalmerkmale | +0.048 | -0.010 | +0.018 | +0.006 | -0.013 | +0.007 | -0.032 |
 
 ## Vorhersagequalität des Modells (IC)
 
 | Modell | Ø IC | IC > 0 | Ø IC ruhigere Aktien | IC ruhigere Aktien > 0 | Messungen |
 | --- | --- | --- | --- | --- | --- |
-| Rendite je Risiko | -0.009 | 49% | -0.003 | 47% | 174 |
-| Rendite je Risiko, Kurs + Fundamentalmerkmale | +0.003 | 53% | +0.013 | 56% | 174 |
+| Rendite je Risiko, Kurs + Fundamentalmerkmale | +0.004 | 53% | +0.015 | 55% | 174 |
 
 Der *IC* (Information Coefficient) misst alle 10 Handelstage, wie gut die Rangliste des Modells zur
 tatsächlichen Rendite der folgenden 20 Handelstage passt. Er hängt nicht von den Portfolioregeln ab.
@@ -61,7 +59,7 @@ tatsächlichen Rendite der folgenden 20 Handelstage passt. Er hängt nicht von d
 * *Umsatz p.a.* = wie oft das Depot pro Jahr rechnerisch komplett ausgetauscht wird (100 % = einmal).
 * Die Wirkung einer Grenze siehst du im Vergleich mit Variante 2, weil sich nur die Grenze unterscheidet.
 
-**Universum:** Damalige Zusammensetzung des S&P 500 an jedem Tag (747 Aktien insgesamt, 498 Indexstände, Quelle: github.com/fja05680/sp500). Kursabdeckung: 98.7% der Mitgliedstage. Ohne Kurse: 9 Aktien (z.B. BHGE, BK, BLL, CCE, FI, JEC, MMC, PKI, WLTW). Fairer Vergleich für Fundamentaldaten: beide Varianten nur auf Aktien mit Fundamentaldaten (79% der Mitgliedstage, 596 Firmen mit Daten der SEC). Firmen, die es nicht mehr gibt, fehlen dabei meist, das Gesamtergebnis ist also wieder etwas geschönt. Aussagekräftig ist der Vergleich der Varianten untereinander.
+**Universum:** Damalige Zusammensetzung des S&P 500 an jedem Tag (747 Aktien insgesamt, 498 Indexstände, Quelle: github.com/fja05680/sp500). Kursabdeckung: 98.7% der Mitgliedstage. Ohne Kurse: 9 Aktien (z.B. BHGE, BK, BLL, CCE, FI, JEC, MMC, PKI, WLTW). Fairer Vergleich für Fundamentaldaten: beide Varianten nur auf Aktien mit Fundamentaldaten (83% der Mitgliedstage, 596 Firmen mit Daten der SEC). Firmen, die es nicht mehr gibt, fehlen dabei meist, das Gesamtergebnis ist also wieder etwas geschönt. Aussagekräftig ist der Vergleich der Varianten untereinander.
 
 
 **Einschränkungen:** Handel zum Schlusskurs, keine Steuern. Aktien, die den Index verlassen haben,

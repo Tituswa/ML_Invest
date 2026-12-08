@@ -1,0 +1,73 @@
+{
+  "start": "2019-01-07",
+  "end": "2025-12-31",
+  "metrics": {
+    "A Live Einstellung": {
+      "Gesamtrendite": 1.1341,
+      "Rendite p.a.": 0.1149,
+      "Volatilität p.a.": 0.1848,
+      "Sharpe Ratio": 0.6812,
+      "Max. Verlust (Drawdown)": -0.374
+    },
+    "B + Fundamentaldaten": {
+      "Gesamtrendite": 1.1341,
+      "Rendite p.a.": 0.1149,
+      "Volatilität p.a.": 0.1848,
+      "Sharpe Ratio": 0.6812,
+      "Max. Verlust (Drawdown)": -0.374
+    },
+    "SPY": {
+      "Gesamtrendite": 2.0043,
+      "Rendite p.a.": 0.1709,
+      "Volatilität p.a.": 0.194,
+      "Sharpe Ratio": 0.9107,
+      "Max. Verlust (Drawdown)": -0.3379
+    },
+    "Alle gleich": {
+      "Gesamtrendite": 1.5291,
+      "Rendite p.a.": 0.1423,
+      "Volatilität p.a.": 0.2078,
+      "Sharpe Ratio": 0.7449,
+      "Max. Verlust (Drawdown)": -0.3965
+    },
+    "Alle gleich, nur ruhigere 80%": {
+      "Gesamtrendite": 1.3912,
+      "Rendite p.a.": 0.1332,
+      "Volatilität p.a.": 0.1874,
+      "Sharpe Ratio": 0.7614,
+      "Max. Verlust (Drawdown)": -0.3718
+    }
+  },
+  "turnover_per_rebalance": {
+    "A Live Einstellung": 0.5676,
+    "B + Fundamentaldaten": 0.5676
+  },
+  "variants": {
+    "A Live Einstellung": {
+      "target": "risk_adjusted",
+      "feature_set": "fundamental",
+      "horizons": [
+        20
+      ],
+      "weighting": "equal",
+      "smoothing": 1,
+      "rebalance_every": 10
+    },
+    "B + Fundamentaldaten": {
+      "target": "risk_adjusted",
+      "feature_set": "fundamental",
+      "horizons": [
+        20
+      ],
+      "weighting": "equal",
+      "smoothing": 1,
+      "rebalance_every": 10
+    }
+  },
+  "ic": {
+    "Rendite je Risiko, Kurs + Fundamentalmerkmale": 0.0038
+  },
+  "ic_positive_share": {
+    "Rendite je Risiko, Kurs + Fundamentalmerkmale": 0.5287
+  }
+}

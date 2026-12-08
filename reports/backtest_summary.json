@@ -3,18 +3,18 @@
   "end": "2025-12-31",
   "metrics": {
     "A Live Einstellung": {
-      "Gesamtrendite": 0.9473,
-      "Rendite p.a.": 0.1003,
-      "Volatilität p.a.": 0.1688,
-      "Sharpe Ratio": 0.6509,
-      "Max. Verlust (Drawdown)": -0.3723
+      "Gesamtrendite": 1.1341,
+      "Rendite p.a.": 0.1149,
+      "Volatilität p.a.": 0.1848,
+      "Sharpe Ratio": 0.6812,
+      "Max. Verlust (Drawdown)": -0.374
     },
     "B + Fundamentaldaten": {
-      "Gesamtrendite": 1.2701,
-      "Rendite p.a.": 0.1248,
-      "Volatilität p.a.": 0.1801,
-      "Sharpe Ratio": 0.7432,
-      "Max. Verlust (Drawdown)": -0.3433
+      "Gesamtrendite": 1.1341,
+      "Rendite p.a.": 0.1149,
+      "Volatilität p.a.": 0.1848,
+      "Sharpe Ratio": 0.6812,
+      "Max. Verlust (Drawdown)": -0.374
     },
     "SPY": {
       "Gesamtrendite": 2.0043,
@@ -24,28 +24,28 @@
       "Max. Verlust (Drawdown)": -0.3379
     },
     "Alle gleich": {
-      "Gesamtrendite": 1.5614,
-      "Rendite p.a.": 0.1444,
-      "Volatilität p.a.": 0.2088,
-      "Sharpe Ratio": 0.7512,
-      "Max. Verlust (Drawdown)": -0.3988
+      "Gesamtrendite": 1.5291,
+      "Rendite p.a.": 0.1423,
+      "Volatilität p.a.": 0.2078,
+      "Sharpe Ratio": 0.7449,
+      "Max. Verlust (Drawdown)": -0.3965
     },
     "Alle gleich, nur ruhigere 80%": {
-      "Gesamtrendite": 1.4231,
-      "Rendite p.a.": 0.1353,
-      "Volatilität p.a.": 0.1881,
-      "Sharpe Ratio": 0.7695,
-      "Max. Verlust (Drawdown)": -0.3739
+      "Gesamtrendite": 1.3912,
+      "Rendite p.a.": 0.1332,
+      "Volatilität p.a.": 0.1874,
+      "Sharpe Ratio": 0.7614,
+      "Max. Verlust (Drawdown)": -0.3718
     }
   },
   "turnover_per_rebalance": {
-    "A Live Einstellung": 0.7499,
-    "B + Fundamentaldaten": 0.5932
+    "A Live Einstellung": 0.5676,
+    "B + Fundamentaldaten": 0.5676
   },
   "variants": {
     "A Live Einstellung": {
       "target": "risk_adjusted",
-      "feature_set": "base",
+      "feature_set": "fundamental",
       "horizons": [
         20
       ],
@@ -65,11 +65,9 @@
     }
   },
   "ic": {
-    "Rendite je Risiko": -0.0092,
-    "Rendite je Risiko, Kurs + Fundamentalmerkmale": 0.0033
+    "Rendite je Risiko, Kurs + Fundamentalmerkmale": 0.0038
   },
   "ic_positive_share": {
-    "Rendite je Risiko": 0.4885,
-    "Rendite je Risiko, Kurs + Fundamentalmerkmale": 0.5345
+    "Rendite je Risiko, Kurs + Fundamentalmerkmale": 0.5287
   }
 }
