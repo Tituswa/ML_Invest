@@ -58,8 +58,15 @@ jobs:
           fi
           EXPERIMENT=${EXPERIMENT:-grenzen}
           echo "Experiment: $EXPERIMENT"
-          python -m bot.backtest --universe "$UNIVERSE" --experiment "$EXPERIMENT" ${YEARS:+--years "$YEARS"}
-          cat reports/backtest.md >> "$GITHUB_STEP_SUMMARY"
+          # "[pruefzeitraum]" in der Commit Nachricht: Prüfzeitraum ab 2026 einmalig mit auswerten
+          # (eigener Bericht, der normale Bericht bleibt unverändert)
+          REVEAL=""; NAME="backtest"
+          if printf '%s' "$COMMIT_MSG" | grep -q '\[pruefzeitraum\]'; then
+            REVEAL="--reveal-holdout"; NAME="backtest_pruefzeitraum"
+          fi
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+          python -m bot.backtest --universe "$UNIVERSE" --experiment "$EXPERIMENT" --name "$NAME" $REVEAL ${YEARS:+--years "$YEARS"}
+          cat "reports/$NAME.md" >> "$GITHUB_STEP_SUMMARY"
 
       # Nur bei Commits mit "[vergleich-universum]": derselbe Backtest mit den heutigen Mitgliedern,
       # um zu sehen, wie stark der Survivorship Bias das Ergebnis geschönt hat
@@ -75,8 +82,8 @@ jobs:
       - name: Bericht speichern
         run: |
           mkdir -p reports/backtest_history
-          cp reports/backtest.md "reports/backtest_history/$(date -u +%F)_${GITHUB_SHA::7}.md"
-          cp reports/backtest_summary.json "reports/backtest_history/$(date -u +%F)_${GITHUB_SHA::7}.json"
+          cp "reports/$NAME.md" "reports/backtest_history/$(date -u +%F)_${GITHUB_SHA::7}_$NAME.md"
+          cp "reports/${NAME}_summary.json" "reports/backtest_history/$(date -u +%F)_${GITHUB_SHA::7}_$NAME.json"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data reports/backtest*.md reports/backtest*.csv reports/backtest*.json reports/backtest_history

@@ -12,7 +12,7 @@ from bot.state import load_state
 
 
 def make_loader(prices):
-    def loader(symbols, start):
+    def loader(symbols, start, adjustment="all"):
         sub = prices.subset(symbols)
         sub.close = sub.close[sub.close.index >= pd.Timestamp(start)]
         sub.volume = sub.volume.loc[sub.close.index]
@@ -150,3 +150,29 @@ def test_chart_after_two_days(prices, tmp_project):
     assert svg.startswith("<svg") and "ML Bot" in svg and "SPY (S&amp;P 500)" in svg
     assert "+1,0 %" not in svg and "−0,5 %" in svg and "±" not in svg
     assert performance_svg(log.iloc[:1]) is None          # ein Tag reicht noch nicht
+
+
+def test_fundamental_feature_set_live(prices, tmp_project, monkeypatch):
+    """Mit Fundamentaldaten kauft der Bot nur Aktien, für die es SEC Daten gibt."""
+    import numpy as np
+    import bot.fundamentals as fu
+    from bot import model as ml
+
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    with_data = universe[:30]
+    rng = np.random.default_rng(6)
+    rows = []
+    for sym in with_data:
+        for year in range(2019, 2024):
+            for metric, val in {"net_income": rng.normal(10, 5), "revenue": 100, "gross_profit": 50,
+                                "assets": rng.uniform(150, 250), "liabilities": 100,
+                                "equity": rng.uniform(20, 120), "shares": 10}.items():
+                rows.append((sym, metric, pd.Timestamp(f"{year}-12-31"), pd.Timestamp(f"{year + 1}-02-15"), val))
+    fund = pd.DataFrame(rows, columns=["symbol", "metric", "end", "filed", "val"])
+    monkeypatch.setattr(fu, "load_fundamentals", lambda symbols, refresh=False: fund)
+
+    broker = SimulatedBroker(cash=100_000, prices=prices.close.iloc[-1].to_dict())
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10, feature_set="fundamental")
+    out = run(broker, make_loader(prices), universe, prices.close.index[-1].date(), settings)
+    assert out["retrained"] and "fund_roe" in ml.saved_features()
+    assert set(broker.positions()) <= set(with_data)

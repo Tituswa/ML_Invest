@@ -49,10 +49,12 @@ NUM_TREES = 300
 def make_training_data(
     close: pd.DataFrame, volume: pd.DataFrame, horizon: int, target: str = "return",
     sectors: pd.DataFrame | None = None,
+    fundamentals: dict[str, pd.DataFrame] | None = None,
+    mask: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Merkmale (X) und Zielgröße (y) zusammenführen. Nur Zeilen, bei denen beides existiert."""
-    X = build_features(close, volume, sectors=sectors)
-    y = build_target(close, horizon, target)
+    X = build_features(close, volume, mask=mask, sectors=sectors, fundamentals=fundamentals)
+    y = build_target(close, horizon, target, mask=mask)
     data = X.join(y, how="inner").dropna()
     return data[list(X.columns)], data["target"]
 

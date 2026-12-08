@@ -91,6 +91,17 @@ def run(
     # Branchen ETFs werden nur für die Branchenmerkmale gebraucht
     etfs = list(SECTOR_ETFS) if settings.feature_set == "sector" else []
 
+    def fundamental_inputs(stocks: PriceData, start: pd.Timestamp):
+        """Für feature_set="fundamental": rohe Fundamentalmerkmale und Maske (nur Aktien mit Daten)."""
+        if settings.feature_set != "fundamental":
+            return None, None
+        from .fundamentals import coverage_mask, fundamental_features, load_fundamentals
+        fund = load_fundamentals(list(stocks.close.columns))
+        raw = price_loader(list(stocks.close.columns), start, adjustment="raw")
+        close_raw = raw.close.reindex(index=stocks.close.index, columns=stocks.close.columns)
+        feats = fundamental_features(fund, close_raw)
+        return feats, coverage_mask(feats)
+
     def sector_table(p: PriceData, stocks: PriceData):
         if not etfs:
             return None
@@ -110,8 +121,10 @@ def run(
         prices = price_loader(symbols + [bench] + etfs, ts_today - pd.DateOffset(years=settings.history_years))
         stocks = prices.subset(symbols)
         sec = sector_table(prices, stocks)
+        fund, fund_mask = fundamental_inputs(stocks, ts_today - pd.DateOffset(years=settings.history_years))
         for h in horizons:  # ein Modell je Horizont (normalerweise nur einer)
-            X, y = ml.make_training_data(stocks.close, stocks.volume, h, settings.target, sectors=sec)
+            X, y = ml.make_training_data(stocks.close, stocks.volume, h, settings.target, sectors=sec,
+                                         fundamentals=fund, mask=fund_mask)
             booster = ml.train(X, y)
             dates = X.index.get_level_values("date")
             ml.save(booster, {"rows": int(len(X)), "target": settings.target, "feature_set": settings.feature_set,
@@ -132,7 +145,9 @@ def run(
         stocks = prices.subset(symbols)
         boosters = {h: ml.load(ml.model_file_for(h, settings.horizon_days)) for h in horizons}
 
-        features = build_features(stocks.close, stocks.volume, sectors=sector_table(prices, stocks))
+        fund, fund_mask = fundamental_inputs(stocks, stocks.close.index[0])
+        features = build_features(stocks.close, stocks.volume, mask=fund_mask,
+                                  sectors=sector_table(prices, stocks), fundamentals=fund)
         X_latest = latest_features(features)
         last_close = stocks.close.ffill().iloc[-1]
         X_latest = filter_candidates(X_latest, last_close, settings.min_price, settings.vol_exclude_top)
@@ -218,8 +233,8 @@ def main(argv: list[str] | None = None) -> None:
 
     broker = AlpacaPaperBroker()
 
-    def loader(symbols: list[str], start: pd.Timestamp) -> PriceData:
-        return load_prices(symbols, start=start, provider=args.provider)
+    def loader(symbols: list[str], start: pd.Timestamp, adjustment: str = "all") -> PriceData:
+        return load_prices(symbols, start=start, provider=args.provider, adjustment=adjustment)
 
     run(broker, loader, load_sp500_tickers(), today_ny().date(),
         dry_run=args.dry_run, force_rebalance=args.force_rebalance, force_retrain=args.force_retrain,
