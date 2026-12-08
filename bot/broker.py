@@ -50,6 +50,24 @@ class AlpacaPaperBroker:
         days = self.client.get_calendar(GetCalendarRequest(start=day, end=day))
         return any(str(d.date)[:10] == str(day) for d in days)
 
+    def last_closed_trading_day(self):
+        """Der letzte Börsentag, dessen Handel schon beendet ist (Datum in New York)."""
+        from datetime import timedelta
+
+        import pandas as pd
+        from alpaca.trading.requests import GetCalendarRequest
+
+        now = pd.Timestamp.now(tz="America/New_York")
+        days = self.client.get_calendar(GetCalendarRequest(start=(now - timedelta(days=10)).date(), end=now.date()))
+        closed = []
+        for d in days:
+            day = pd.Timestamp(str(d.date)[:10])
+            hour, minute = (d.close.hour, d.close.minute) if hasattr(d.close, "hour") else (16, 0)
+            close = pd.Timestamp(day.date()).replace(hour=hour, minute=minute).tz_localize("America/New_York")
+            if close <= now:
+                closed.append(day.date())
+        return max(closed) if closed else None
+
     def account(self) -> AccountInfo:
         acc = self.client.get_account()
         if acc.trading_blocked:

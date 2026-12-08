@@ -19,18 +19,22 @@ from .state import BotState, load_state
 log = logging.getLogger(__name__)
 
 
-def find_problems(today: date, trading_day: bool, state: BotState) -> list[str]:
-    if not trading_day:
+def find_problems(day: date | None, state: BotState) -> list[str]:
+    """
+    day: der letzte Börsentag, dessen Handel schon vorbei ist. Startet GitHub den
+    Check verspätet (z.B. erst am nächsten Morgen), wird trotzdem der richtige Tag geprüft.
+    """
+    if day is None:
         return []
     problems = []
-    if state.last_run != today.isoformat():
+    if state.last_run is None or state.last_run < day.isoformat():
         problems.append(
-            f"Heute ({today.isoformat()}) war ein Börsentag, aber es gibt keinen erfolgreichen Lauf des Bots. "
+            f"Am {day.isoformat()} war ein Börsentag, aber es gibt keinen erfolgreichen Lauf des Bots. "
             f"Letzter erfolgreicher Lauf: {state.last_run or 'unbekannt'}. "
             "Mögliche Ursachen: GitHub hat die geplanten Läufe nicht gestartet, oder alle drei Läufe "
             "sind mit einem Fehler abgebrochen (dann gibt es dazu ein eigenes Issue)."
         )
-    if state.last_rebalance and BotState.days_since(state.last_rebalance, today) > 21:
+    if state.last_rebalance and BotState.days_since(state.last_rebalance, day) > 21:
         problems.append(
             f"Die letzte Umschichtung war am {state.last_rebalance}, also vor mehr als 3 Wochen "
             "(geplant: alle 2 Wochen)."
@@ -40,12 +44,10 @@ def find_problems(today: date, trading_day: bool, state: BotState) -> list[str]:
 
 def main() -> None:
     from .broker import AlpacaPaperBroker
-    from .data import today_ny
 
     logging.basicConfig(level=logging.WARNING)
-    today = today_ny().date()
-    trading_day = AlpacaPaperBroker().was_trading_day(today)
-    for problem in find_problems(today, trading_day, load_state()):
+    day = AlpacaPaperBroker().last_closed_trading_day()
+    for problem in find_problems(day, load_state()):
         print(problem)
 
 
