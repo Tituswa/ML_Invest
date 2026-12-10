@@ -107,3 +107,12 @@ def test_snapshot_and_report(fake_broker, tmp_project):
     md = (tmp_project / "reports" / "depot.md").read_text()
     assert "| AAPL | Information Technology |" in md
     assert "ausgeführt" in md and "+5.26%" in md and "+5.00%" in md
+
+
+def test_queued_orders_when_market_closed(fake_broker):
+    # Börse zu: AAPL (2100 $) wird verkauft, der Erlös zählt für den Kauf schon mit (Bargeld 2000 $)
+    orders = [PlannedOrder("AAPL", "sell", 2100, close_all=True), PlannedOrder("MSFT", "buy", 4000)]
+    results = fake_broker.execute(orders, queued=True)
+    assert fake_broker.client.polls == {"id0": 0, "id1": 0}  # kein Warten auf die Ausführung
+    assert all(r["status"] == "eingereiht" for r in results)
+    assert fake_broker.client.submitted[-1].notional == 4000  # nicht verkleinert

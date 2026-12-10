@@ -21,8 +21,9 @@ log = logging.getLogger(__name__)
 
 def find_problems(day: date | None, state: BotState) -> list[str]:
     """
-    day: der letzte Börsentag, dessen Handel schon vorbei ist. Startet GitHub den
-    Check verspätet (z.B. erst am nächsten Morgen), wird trotzdem der richtige Tag geprüft.
+    day: der letzte Börsentag, für den der Bot fertig sein muss. Das ist der Tag vor dem
+    zuletzt eröffneten Börsentag: Bis zur nächsten Eröffnung darf ein verspäteter Lauf
+    den Tag noch nachholen, dafür gibt es also noch keinen Alarm.
     """
     if day is None:
         return []
@@ -31,7 +32,7 @@ def find_problems(day: date | None, state: BotState) -> list[str]:
         problems.append(
             f"Am {day.isoformat()} war ein Börsentag, aber es gibt keinen erfolgreichen Lauf des Bots. "
             f"Letzter erfolgreicher Lauf: {state.last_run or 'unbekannt'}. "
-            "Mögliche Ursachen: GitHub hat die geplanten Läufe nicht gestartet, oder alle drei Läufe "
+            "Mögliche Ursachen: GitHub hat bis zur nächsten Eröffnung keinen Lauf gestartet, oder die Läufe "
             "sind mit einem Fehler abgebrochen (dann gibt es dazu ein eigenes Issue)."
         )
     if state.last_rebalance and BotState.days_since(state.last_rebalance, day) > 21:
@@ -46,7 +47,7 @@ def main() -> None:
     from .broker import AlpacaPaperBroker
 
     logging.basicConfig(level=logging.WARNING)
-    day = AlpacaPaperBroker().last_closed_trading_day()
+    day = AlpacaPaperBroker().trading_day_to_check()
     for problem in find_problems(day, load_state()):
         print(problem)
 

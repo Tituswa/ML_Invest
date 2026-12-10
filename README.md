@@ -161,6 +161,9 @@ python -m bot.backtest --provider yfinance --years 8
 * **Fehlermeldungen:** Scheitert ein Lauf oder ist der Bot an einem Börsentag gar nicht gelaufen, legt GitHub
   automatisch ein Issue an (Reiter **Issues**). Benachrichtigungen dazu stellst du unter
   github.com → Settings → Notifications ein.
+* **Verspätete Läufe:** GitHub startet geplante Läufe oft Stunden zu spät. Ist die Börse dann schon zu, holt der
+  Bot den letzten Börsentag mit den Schlusskursen nach. Seine Orders werden zur nächsten Eröffnung ausgeführt.
+  Ein Issue gibt es erst, wenn ein Börsentag bis zur nächsten Eröffnung nicht erledigt wurde.
 * Der Bot verkauft alles im Papierdepot, was nicht im Zieldepot ist. Kaufe dort also nicht zusätzlich von Hand.
 * GitHub pausiert Zeitpläne in Repositories, in denen 60 Tage lang nichts passiert. Da der Bot täglich speichert,
   sollte das nicht passieren. Falls doch: unter **Actions** wieder aktivieren.

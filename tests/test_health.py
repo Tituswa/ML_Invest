@@ -38,3 +38,27 @@ def test_last_closed_trading_day_with_fake_calendar(monkeypatch):
     morning = pd.Timestamp("2026-12-08 02:15", tz="America/New_York")
     monkeypatch.setattr(pd.Timestamp, "now", classmethod(lambda cls, tz=None: morning))
     assert broker.last_closed_trading_day() == date(2026, 12, 7)
+
+
+def test_day_to_check_allows_catch_up_until_next_open(monkeypatch):
+    """Bis zur Eröffnung am 09.12. darf der Lauf für den 08.12. noch nachgeholt werden."""
+    from datetime import datetime, time
+    from types import SimpleNamespace
+
+    import pandas as pd
+    from bot.broker import AlpacaPaperBroker
+
+    cal = [SimpleNamespace(date=date(2026, 12, d), open=time(9, 30), close=datetime(2026, 12, d, 16, 0))
+           for d in (4, 7, 8, 9, 10)]
+    broker = AlpacaPaperBroker.__new__(AlpacaPaperBroker)
+    broker.client = SimpleNamespace(get_calendar=lambda req: cal)
+
+    def at(stamp):
+        now = pd.Timestamp(stamp, tz="America/New_York")
+        monkeypatch.setattr(pd.Timestamp, "now", classmethod(lambda cls, tz=None: now))
+
+    at("2026-12-09 02:00")   # nachts: der 08.12. darf noch nachgeholt werden
+    assert broker.trading_day_to_check() == date(2026, 12, 7)
+    assert broker.last_closed_trading_day() == date(2026, 12, 8)
+    at("2026-12-09 09:45")   # nach der Eröffnung muss der 08.12. erledigt sein
+    assert broker.trading_day_to_check() == date(2026, 12, 8)

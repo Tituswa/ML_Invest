@@ -60,6 +60,34 @@ def test_market_closed_does_nothing(prices, tmp_project):
     assert out["status"] == "market_closed"
 
 
+def test_late_start_catches_up_last_trading_day(prices, tmp_project):
+    # GitHub startet erst nach Börsenschluss: der Bot holt den letzten Börsentag nach
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10)
+    day = prices.close.index[-6].date()  # danach gibt es noch Kurse, die er nicht sehen darf
+    broker = SimulatedBroker(cash=100_000, prices=prices.close.iloc[-6].to_dict(),
+                             is_open=False, last_closed=day)
+    seen = []
+
+    def loader(symbols, start, adjustment="all"):
+        data = make_loader(prices)(symbols, start, adjustment)
+        seen.append(data.close.index.max())
+        return data
+
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    out = run(broker, loader, universe, date.fromordinal(day.toordinal() + 1), settings)
+    assert out["status"] == "ok" and out["rebalanced"] and len(broker.positions()) == 10
+    assert max(seen) > pd.Timestamp(day)  # der Datenlieferant hätte spätere Kurse ...
+    log_days = pd.read_csv(tmp_project / "reports" / "equity_log.csv")["date"]
+    assert log_days.iloc[-1] == day.isoformat()  # ... der Bot rechnet aber nur bis zum nachgeholten Tag
+    state = load_state()
+    assert state.last_run == state.last_rebalance == day.isoformat()
+    assert "Nachgeholter Lauf" in (tmp_project / "reports" / "README.md").read_text()
+
+    # Ein weiterer verspäteter Lauf für denselben Tag tut nichts mehr
+    out2 = run(broker, loader, universe, date.fromordinal(day.toordinal() + 1), settings)
+    assert out2 == {"status": "market_closed"}
+
+
 def test_dry_run_sends_no_orders(prices, tmp_project):
     settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10)
     broker = SimulatedBroker(cash=50_000, prices=prices.close.iloc[-1].to_dict())

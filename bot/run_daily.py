@@ -2,7 +2,13 @@
 Der tägliche Lauf. Wird von GitHub Actions an jedem Börsentag gestartet.
 
 Ablauf:
-  1. Ist die Börse offen? Wenn nicht (Feiertag), passiert nichts.
+  1. Welcher Börsentag ist dran?
+       Börse offen          -> heute
+       Börse geschlossen    -> der letzte abgeschlossene Börsentag, falls er noch nicht
+                               erledigt ist (GitHub startet geplante Läufe oft Stunden zu spät).
+                               Gerechnet wird mit den Schlusskursen, die Orders werden zur
+                               Eröffnung des nächsten Börsentags ausgeführt.
+                               Ist er schon erledigt, passiert nichts.
   2. Modell zu alt (oder noch keins da)? -> Kurse der letzten Jahre laden und neu trainieren.
   3. Umschichtung fällig (alle 2 Wochen)?
        -> aktuelle Merkmale berechnen
@@ -64,12 +70,30 @@ def run(
     state = load_state()
     bench = settings.benchmark
 
-    # 1. Börse offen?
-    if not broker.market_is_open():
-        if not dry_run:
-            log.info("Börse ist geschlossen. Nichts zu tun.")
-            return {"status": "market_closed"}
-        notes.append("Probelauf bei geschlossener Börse.")
+    # 1. Welcher Börsentag ist dran?
+    catch_up = not broker.market_is_open()
+    if catch_up:
+        day = broker.last_closed_trading_day()
+        if day is None or (state.last_run is not None and state.last_run >= day.isoformat()):
+            if not dry_run:
+                log.info("Börse ist geschlossen und der letzte Börsentag (%s) ist erledigt. Nichts zu tun.", day)
+                return {"status": "market_closed"}
+            notes.append("Probelauf bei geschlossener Börse.")
+        else:
+            log.info("Börse ist geschlossen: arbeite den Börsentag %s nach (Orders zur nächsten Eröffnung).", day)
+            notes.append(f"Nachgeholter Lauf für den Börsentag {day.isoformat()} (Schlusskurse). "
+                         "Orders werden zur Eröffnung des nächsten Börsentags ausgeführt.")
+            today = day
+    ts_today = pd.Timestamp(today)
+
+    if catch_up:
+        # Nur Kurse bis zum nachgeholten Börsentag, nichts von einem angefangenen Folgetag
+        raw_loader = price_loader
+
+        def price_loader(symbols, start, **kwargs):  # noqa: F811
+            p = raw_loader(symbols, start, **kwargs)
+            keep = p.close.index <= ts_today
+            return PriceData(p.close[keep], p.volume.reindex(p.close.index[keep]))
 
     account = broker.account()
     tradable = broker.tradable_symbols()
@@ -113,7 +137,6 @@ def run(
         BotState.days_since(state.last_rebalance, today) >= settings.rebalance_every_days
 
     prices: PriceData | None = None
-    ts_today = pd.Timestamp(today)
 
     # 2. Training
     if need_retrain:
@@ -182,7 +205,7 @@ def run(
                         "close_all": o.close_all, "status": "probelauf", "detail": ""} for o in orders]
             notes.append("Probelauf: es wurden KEINE Orders gesendet.")
         else:
-            results = broker.execute(orders)
+            results = broker.execute(orders, queued=catch_up)
             state.last_rebalance = today.isoformat()
         notes.append(f"Umschichtung: {len(orders)} Orders, Zieldepot mit {len(chosen)} Aktien.")
         if live_ic_note:
@@ -204,7 +227,10 @@ def run(
         state.start_date, state.start_equity, state.start_benchmark = last_day, account.equity, bench_close
 
     if not dry_run:
-        equity_log = update_equity_log(last_day, account.last_equity, bench_close)
+        # Börse offen: last_equity = Wert zum letzten Schluss (passt zum letzten SPY Tageskurs).
+        # Nach Börsenschluss: equity = Wert zum Schluss des nachgeholten Tages.
+        equity_close = account.equity if catch_up else account.last_equity
+        equity_log = update_equity_log(last_day, equity_close, bench_close)
         try:  # Diagramm ist nur Anzeige: Fehler dürfen den Lauf nicht stören
             write_performance_chart(equity_log, config.REPORT_DIR / "performance.svg")
         except Exception as exc:  # noqa: BLE001

@@ -4,6 +4,9 @@
 # kommen sie verspätet oder fallen ganz aus. Deshalb gibt es drei Startzeiten.
 # Der erste Lauf des Tages handelt, die weiteren merken anhand von state/state.json,
 # dass heute schon alles erledigt ist, und protokollieren nur den Depotwert.
+# Startet GitHub so spät, dass die Börse schon zu ist, holt der Bot den letzten
+# Börsentag mit den Schlusskursen nach. Seine Orders führt Alpaca dann zur
+# Eröffnung des nächsten Börsentags aus.
 #
 #   15:35 UTC = 16:35 Uhr deutsche Winterzeit / 10:35 Uhr New York (Winter)
 #   17:35 UTC = 18:35 Uhr deutsche Winterzeit (Reserve)

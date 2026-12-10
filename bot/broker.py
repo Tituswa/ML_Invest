@@ -50,23 +50,46 @@ class AlpacaPaperBroker:
         days = self.client.get_calendar(GetCalendarRequest(start=day, end=day))
         return any(str(d.date)[:10] == str(day) for d in days)
 
-    def last_closed_trading_day(self):
-        """Der letzte Börsentag, dessen Handel schon beendet ist (Datum in New York)."""
+    def _sessions(self, now):
+        """Börsentage rund um `now` als Liste (Datum, Eröffnung, Schluss), Zeiten in New York."""
         from datetime import timedelta
 
         import pandas as pd
         from alpaca.trading.requests import GetCalendarRequest
 
-        now = pd.Timestamp.now(tz="America/New_York")
-        days = self.client.get_calendar(GetCalendarRequest(start=(now - timedelta(days=10)).date(), end=now.date()))
-        closed = []
+        days = self.client.get_calendar(GetCalendarRequest(start=(now - timedelta(days=10)).date(),
+                                                           end=(now + timedelta(days=10)).date()))
+
+        def at(day, t, default):
+            hour, minute = (t.hour, t.minute) if hasattr(t, "hour") else default
+            return pd.Timestamp(day).replace(hour=hour, minute=minute).tz_localize("America/New_York")
+
+        sessions = []
         for d in days:
-            day = pd.Timestamp(str(d.date)[:10])
-            hour, minute = (d.close.hour, d.close.minute) if hasattr(d.close, "hour") else (16, 0)
-            close = pd.Timestamp(day.date()).replace(hour=hour, minute=minute).tz_localize("America/New_York")
-            if close <= now:
-                closed.append(day.date())
+            day = pd.Timestamp(str(d.date)[:10]).date()
+            sessions.append((day, at(day, getattr(d, "open", None), (9, 30)), at(day, d.close, (16, 0))))
+        return sorted(sessions)
+
+    def last_closed_trading_day(self):
+        """Der letzte Börsentag, dessen Handel schon beendet ist (Datum in New York)."""
+        import pandas as pd
+
+        now = pd.Timestamp.now(tz="America/New_York")
+        closed = [day for day, _, close in self._sessions(now) if close <= now]
         return max(closed) if closed else None
+
+    def trading_day_to_check(self):
+        """
+        Für den Gesundheitscheck: der letzte Börsentag, für den der Bot sicher fertig sein
+        muss. Das ist der Fall, sobald der nächste Börsentag eröffnet hat, denn bis dahin
+        darf ein verspäteter Lauf den Tag noch nachholen.
+        """
+        import pandas as pd
+
+        now = pd.Timestamp.now(tz="America/New_York")
+        sessions = self._sessions(now)
+        done = [day for (day, _, _), (_, next_open, _) in zip(sessions, sessions[1:]) if next_open <= now]
+        return max(done) if done else None
 
     def account(self) -> AccountInfo:
         acc = self.client.get_account()
@@ -121,11 +144,17 @@ class AlpacaPaperBroker:
             except Exception as exc:  # noqa: BLE001
                 log.warning("Status der Order für %s nicht abrufbar: %s", result["symbol"], exc)
 
-    def execute(self, orders: list[PlannedOrder]) -> list[dict]:
+    def execute(self, orders: list[PlannedOrder], queued: bool = False) -> list[dict]:
+        """
+        queued=True: Die Börse ist geschlossen. Alpaca reiht die Orders ein und führt sie
+        zur Eröffnung des nächsten Börsentags aus. Dann wird nicht auf die Ausführung
+        gewartet, und das Geld aus den Verkäufen ist für die Käufe schon eingeplant.
+        """
         from alpaca.trading.enums import OrderSide, TimeInForce
         from alpaca.trading.requests import MarketOrderRequest
 
         results: list[dict] = []
+        held = self.positions() if queued else {}
         # Alte, noch offene Orders stornieren, damit nichts doppelt läuft
         self.client.cancel_orders()
 
@@ -149,11 +178,17 @@ class AlpacaPaperBroker:
             except Exception as exc:  # noqa: BLE001
                 log.error("Verkauf %s fehlgeschlagen: %s", order.symbol, exc)
                 record(order, "error", str(exc))
-        self._wait_and_update(sells, "Verkäufe")
+        if queued:
+            # Verkäufe laufen erst zur Eröffnung: ihr Erlös (zum letzten Kurs geschätzt) zählt schon mit
+            proceeds = sum(held.get(r["symbol"], 0.0) if r["close_all"] else r["notional"]
+                           for _, r in sells)
+            cash = (self.account().cash + proceeds) * 0.995
+        else:
+            self._wait_and_update(sells, "Verkäufe")
+            cash = self.account().cash * 0.995
 
         # 2. Käufe, notfalls verkleinert, damit nie mehr als das Bargeld ausgegeben wird
         buys = [o for o in orders if o.side == "buy"]
-        cash = self.account().cash * 0.995
         total = sum(o.notional for o in buys)
         scale = min(1.0, cash / total) if total > 0 else 1.0
         if scale < 1.0:
@@ -173,7 +208,12 @@ class AlpacaPaperBroker:
                 log.error("Kauf %s fehlgeschlagen: %s", order.symbol, exc)
                 record(order, "error", str(exc))
         # 3. Auf die Käufe warten, damit Bericht und Protokoll das echte Depot zeigen
-        self._wait_and_update(bought, "Käufe")
+        if queued:
+            for _, row in sells + bought:
+                row["status"] = "eingereiht"
+                row["detail"] = "wird zur nächsten Eröffnung ausgeführt"
+        else:
+            self._wait_and_update(bought, "Käufe")
         return results
 
     # Nur lesen: Momentaufnahme des Depots
@@ -238,9 +278,13 @@ class SimulatedBroker:
     prices: dict[str, float] = field(default_factory=dict)
     shares: dict[str, float] = field(default_factory=dict)
     is_open: bool = True
+    last_closed: object = None  # letzter abgeschlossener Börsentag (date), für geschlossene Börse
 
     def market_is_open(self) -> bool:
         return self.is_open
+
+    def last_closed_trading_day(self):
+        return self.last_closed
 
     def was_trading_day(self, day) -> bool:
         return self.is_open
@@ -263,7 +307,8 @@ class SimulatedBroker:
         return {"account": {"equity": acc.equity, "cash": acc.cash, "last_equity": acc.last_equity},
                 "positions": positions, "orders": []}
 
-    def execute(self, orders: list[PlannedOrder]) -> list[dict]:
+    def execute(self, orders: list[PlannedOrder], queued: bool = False) -> list[dict]:
+        # Vereinfachung: auch eingereihte Orders werden sofort zum bekannten Kurs ausgeführt
         results = []
         for order in sorted(orders, key=lambda o: o.side != "sell"):  # erst verkaufen
             price = self.prices[order.symbol]
