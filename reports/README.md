@@ -1,44 +1,45 @@
 # Status des ML Trading Bots
 
-_Letzter Lauf: 2026-12-08 16:01 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
+_Letzter Lauf: 2026-12-11 07:45 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 ## Überblick
 
-* Depotwert: **99,165.46 $**
+* Depotwert: **95,935.65 $**
 * Davon Bargeld: 2,000.19 $
-* Rendite seit Start (2026-12-04): **-0.82%**
-* SPY im gleichen Zeitraum: **-0.95%**
+* Rendite seit Start (2026-12-04): **-4.05%**
+* SPY im gleichen Zeitraum: **-3.38%**
 
 ![Depotwert gegen SPY, beide starten bei 100](performance.svg)
 
 ## Hinweise zu diesem Lauf
 
+* Nachgeholter Lauf für den Börsentag 2026-12-10 (Schlusskurse). Orders werden zur Eröffnung des nächsten Börsentags ausgeführt.
 * Keine Umschichtung fällig (Rhythmus: alle 14 Tage).
 
 ## Aktuelle Positionen
 
 | Aktie | Wert ($) | Anteil | Branche |
 | --- | --- | --- | --- |
-| OKTA | 5,313.18 | 5.4% | Information Technology |
-| CRWD | 5,188.18 | 5.2% | Information Technology |
-| CMS | 4,873.25 | 4.9% | Utilities |
-| FE | 4,871.06 | 4.9% | Utilities |
-| DUK | 4,869.87 | 4.9% | Utilities |
-| INVH | 4,865.43 | 4.9% | Real Estate |
-| MRNA | 4,861.47 | 4.9% | Health Care |
-| PPL | 4,854.57 | 4.9% | Utilities |
-| FRT | 4,852.03 | 4.9% | Real Estate |
-| O | 4,847.98 | 4.9% | Real Estate |
-| UDR | 4,832.73 | 4.9% | Real Estate |
-| HPQ | 4,821.63 | 4.9% | Information Technology |
-| PSX | 4,818.93 | 4.9% | Energy |
-| CRL | 4,811.79 | 4.9% | Health Care |
-| VEEV | 4,802.99 | 4.8% | Health Care |
-| STX | 4,798.59 | 4.8% | Information Technology |
-| VLO | 4,766.69 | 4.8% | Energy |
-| MPC | 4,756.20 | 4.8% | Energy |
-| HUM | 4,741.03 | 4.8% | Health Care |
-| BE | 4,617.68 | 4.7% | Industrials |
+| HUM | 4,850.94 | 5.1% | Health Care |
+| CMS | 4,820.45 | 5.0% | Utilities |
+| PSX | 4,818.74 | 5.0% | Energy |
+| DUK | 4,796.62 | 5.0% | Utilities |
+| FRT | 4,785.84 | 5.0% | Real Estate |
+| O | 4,783.52 | 5.0% | Real Estate |
+| INVH | 4,783.03 | 5.0% | Real Estate |
+| UDR | 4,774.30 | 5.0% | Real Estate |
+| STX | 4,765.52 | 5.0% | Information Technology |
+| VLO | 4,763.36 | 5.0% | Energy |
+| FE | 4,756.76 | 5.0% | Utilities |
+| MPC | 4,666.66 | 4.9% | Energy |
+| VEEV | 4,662.58 | 4.9% | Health Care |
+| PPL | 4,641.23 | 4.8% | Utilities |
+| CRL | 4,631.16 | 4.8% | Health Care |
+| MRNA | 4,597.14 | 4.8% | Health Care |
+| CRWD | 4,590.62 | 4.8% | Information Technology |
+| HPQ | 4,577.67 | 4.8% | Information Technology |
+| OKTA | 4,455.34 | 4.6% | Information Technology |
+| BE | 4,413.98 | 4.6% | Industrials |
 
 ## Orders dieses Laufs
 
