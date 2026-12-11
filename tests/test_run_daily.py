@@ -134,7 +134,7 @@ def test_second_run_same_day_trades_nothing(prices, tmp_project):
     positions_after_first = broker.positions()
     second = run(broker, make_loader(prices), universe, today, settings)
     assert first["rebalanced"] and first["orders"]
-    assert not second["rebalanced"] and not second["retrained"] and second["orders"] == []
+    assert second == {"status": "already_done"}
     assert broker.positions() == positions_after_first
 
 
@@ -204,3 +204,4 @@ def test_fundamental_feature_set_live(prices, tmp_project, monkeypatch):
     out = run(broker, make_loader(prices), universe, prices.close.index[-1].date(), settings)
     assert out["retrained"] and "fund_roe" in ml.saved_features()
     assert set(broker.positions()) <= set(with_data)
+

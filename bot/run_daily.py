@@ -84,6 +84,10 @@ def run(
             notes.append(f"Nachgeholter Lauf für den Börsentag {day.isoformat()} (Schlusskurse). "
                          "Orders werden zur Eröffnung des nächsten Börsentags ausgeführt.")
             today = day
+    elif not dry_run and not force_rebalance and not force_retrain and state.last_run == today.isoformat():
+        # Es gibt viele Startzeiten: Ist heute schon alles erledigt, passiert nichts weiter
+        log.info("Heute (%s) ist schon alles erledigt. Nichts zu tun.", today)
+        return {"status": "already_done"}
     ts_today = pd.Timestamp(today)
 
     if catch_up:

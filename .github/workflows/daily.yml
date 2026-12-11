@@ -1,26 +1,24 @@
-# Täglicher Lauf des Bots an jedem Werktag.
+# Täglicher Lauf des Bots.
 #
 # GitHub startet geplante Läufe nur "nach bestem Bemühen": bei hoher Auslastung
-# kommen sie verspätet oder fallen ganz aus. Deshalb gibt es drei Startzeiten.
-# Der erste Lauf des Tages handelt, die weiteren merken anhand von state/state.json,
-# dass heute schon alles erledigt ist, und protokollieren nur den Depotwert.
-# Startet GitHub so spät, dass die Börse schon zu ist, holt der Bot den letzten
-# Börsentag mit den Schlusskursen nach. Seine Orders führt Alpaca dann zur
-# Eröffnung des nächsten Börsentags aus.
+# kommen sie verspätet (zuletzt oft 10 bis 14 Stunden) oder fallen ganz aus.
+# Deshalb gibt es jede Stunde eine Startzeit (Minute 23, weil zur vollen Stunde
+# bei GitHub am meisten los ist). Was ein Lauf tut, entscheidet der Bot selbst:
 #
-#   15:35 UTC = 16:35 Uhr deutsche Winterzeit / 10:35 Uhr New York (Winter)
-#   17:35 UTC = 18:35 Uhr deutsche Winterzeit (Reserve)
-#   18:50 UTC = 19:50 Uhr deutsche Winterzeit (Reserve)
+#   Börse offen, heute noch nicht erledigt      -> normaler Lauf (handelt, falls fällig)
+#   Börse offen, heute schon erledigt           -> nichts
+#   Börse zu, letzter Börsentag nicht erledigt  -> Tag mit Schlusskursen nachholen,
+#                                                  Orders zur nächsten Eröffnung
+#   Börse zu, letzter Börsentag erledigt        -> nichts
 #
-# Alle Zeiten liegen auch im Sommer in den Handelszeiten (Börsenschluss dann 20:00 UTC).
-# An Feiertagen beendet sich der Bot selbst.
+# Läufe, die nichts tun, dauern etwa eine Minute und speichern nichts.
+# Samstags früh gibt es weitere Startzeiten, um einen verpassten Freitag nachzuholen.
 name: Täglicher Lauf
 
 on:
   schedule:
-    - cron: "35 15 * * 1-5"
-    - cron: "35 17 * * 1-5"
-    - cron: "50 18 * * 1-5"
+    - cron: "23 * * * 1-5"    # Montag bis Freitag jede Stunde
+    - cron: "23 0-14 * * 6"   # Samstag früh (UTC), falls der Freitag nachzuholen ist
   workflow_dispatch:
     inputs:
       dry_run:
