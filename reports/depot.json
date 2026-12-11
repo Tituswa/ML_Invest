@@ -1,19 +1,19 @@
 {
-  "created_at": "2026-12-11T07:45:49+00:00",
+  "created_at": "2026-12-11T11:07:13+00:00",
   "account": {
-    "equity": 95935.65,
+    "equity": 96063.81,
     "cash": 2000.19,
-    "last_equity": 98956.55083136329
+    "last_equity": 96378.1145189035
   },
   "positions": [
     {
       "symbol": "BE",
       "qty": 25.116561586,
       "avg_entry_price": 195.09,
-      "current_price": 175.74,
-      "market_value": 4413.984533,
-      "unrealized_pl": -486.005467,
-      "unrealized_plpc": -0.09918,
+      "current_price": 182.15,
+      "market_value": 4574.981693,
+      "unrealized_pl": -325.008307,
+      "unrealized_plpc": -0.06633,
       "sector": "Industrials"
     },
     {
@@ -40,10 +40,10 @@
       "symbol": "CRWD",
       "qty": 19.793141056,
       "avg_entry_price": 247.56,
-      "current_price": 231.93,
-      "market_value": 4590.623205,
-      "unrealized_pl": -309.366795,
-      "unrealized_plpc": -0.06314,
+      "current_price": 236.3,
+      "market_value": 4677.119232,
+      "unrealized_pl": -222.870768,
+      "unrealized_plpc": -0.04548,
       "sector": "Information Technology"
     },
     {
@@ -110,40 +110,40 @@
       "symbol": "MPC",
       "qty": 13.137759069,
       "avg_entry_price": 372.97,
-      "current_price": 355.21,
-      "market_value": 4666.663399,
-      "unrealized_pl": -233.326601,
-      "unrealized_plpc": -0.04762,
+      "current_price": 344.0,
+      "market_value": 4519.38912,
+      "unrealized_pl": -380.60088,
+      "unrealized_plpc": -0.07767,
       "sector": "Energy"
     },
     {
       "symbol": "MRNA",
       "qty": 19.425903901,
       "avg_entry_price": 252.24,
-      "current_price": 236.65,
-      "market_value": 4597.140158,
-      "unrealized_pl": -302.849842,
-      "unrealized_plpc": -0.06181,
+      "current_price": 238.7,
+      "market_value": 4636.963261,
+      "unrealized_pl": -263.026739,
+      "unrealized_plpc": -0.05368,
       "sector": "Health Care"
     },
     {
       "symbol": "O",
       "qty": 81.449301861,
       "avg_entry_price": 60.16,
-      "current_price": 58.73,
-      "market_value": 4783.517498,
-      "unrealized_pl": -116.472502,
-      "unrealized_plpc": -0.02377,
+      "current_price": 58.68,
+      "market_value": 4779.445033,
+      "unrealized_pl": -120.544967,
+      "unrealized_plpc": -0.0246,
       "sector": "Real Estate"
     },
     {
       "symbol": "OKTA",
       "qty": 23.134985835,
       "avg_entry_price": 211.8,
-      "current_price": 192.58,
-      "market_value": 4455.335572,
-      "unrealized_pl": -444.654428,
-      "unrealized_plpc": -0.09075,
+      "current_price": 196.0,
+      "market_value": 4534.457224,
+      "unrealized_pl": -365.532776,
+      "unrealized_plpc": -0.0746,
       "sector": "Information Technology"
     },
     {
@@ -160,20 +160,20 @@
       "symbol": "PSX",
       "qty": 19.531988679,
       "avg_entry_price": 250.87,
-      "current_price": 246.71,
-      "market_value": 4818.736927,
-      "unrealized_pl": -81.253073,
-      "unrealized_plpc": -0.01658,
+      "current_price": 242.99,
+      "market_value": 4746.077929,
+      "unrealized_pl": -153.912071,
+      "unrealized_plpc": -0.03141,
       "sector": "Energy"
     },
     {
       "symbol": "STX",
       "qty": 9.611781321,
       "avg_entry_price": 509.79,
-      "current_price": 495.8,
-      "market_value": 4765.521179,
-      "unrealized_pl": -134.468821,
-      "unrealized_plpc": -0.02744,
+      "current_price": 508.0,
+      "market_value": 4882.784911,
+      "unrealized_pl": -17.205089,
+      "unrealized_plpc": -0.00351,
       "sector": "Information Technology"
     },
     {
@@ -190,20 +190,20 @@
       "symbol": "VEEV",
       "qty": 17.397671198,
       "avg_entry_price": 281.646316,
-      "current_price": 268.0,
-      "market_value": 4662.575881,
-      "unrealized_pl": -237.414119,
-      "unrealized_plpc": -0.04845,
+      "current_price": 268.66,
+      "market_value": 4674.058344,
+      "unrealized_pl": -225.931656,
+      "unrealized_plpc": -0.04611,
       "sector": "Health Care"
     },
     {
       "symbol": "VLO",
       "qty": 13.871167728,
       "avg_entry_price": 353.25,
-      "current_price": 343.4,
-      "market_value": 4763.358998,
-      "unrealized_pl": -136.631002,
-      "unrealized_plpc": -0.02788,
+      "current_price": 333.09,
+      "market_value": 4620.347259,
+      "unrealized_pl": -279.642741,
+      "unrealized_plpc": -0.05707,
       "sector": "Energy"
     }
   ],
