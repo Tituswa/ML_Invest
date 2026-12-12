@@ -1,6 +1,6 @@
 # Depot (Momentaufnahme)
 
-_Stand: 2026-12-12 10:38 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
+_Stand: 2026-12-12 11:26 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 ## Konto
 
