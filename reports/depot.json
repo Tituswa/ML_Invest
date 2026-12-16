@@ -1,19 +1,19 @@
 {
-  "created_at": "2026-12-16T06:01:46+00:00",
+  "created_at": "2026-12-16T09:36:43+00:00",
   "account": {
-    "equity": 94482.32,
+    "equity": 94793.9,
     "cash": 2000.19,
-    "last_equity": 94648.74722012029
+    "last_equity": 94085.99747369911
   },
   "positions": [
     {
       "symbol": "BE",
       "qty": 25.116561586,
       "avg_entry_price": 195.09,
-      "current_price": 182.8,
-      "market_value": 4591.307458,
-      "unrealized_pl": -308.682542,
-      "unrealized_plpc": -0.063,
+      "current_price": 183.63,
+      "market_value": 4612.154204,
+      "unrealized_pl": -287.835796,
+      "unrealized_plpc": -0.05874,
       "sector": "Industrials"
     },
     {
@@ -40,10 +40,10 @@
       "symbol": "CRWD",
       "qty": 19.793141056,
       "avg_entry_price": 247.56,
-      "current_price": 235.6,
-      "market_value": 4663.264033,
-      "unrealized_pl": -236.725967,
-      "unrealized_plpc": -0.04831,
+      "current_price": 236.46,
+      "market_value": 4680.286134,
+      "unrealized_pl": -219.703866,
+      "unrealized_plpc": -0.04484,
       "sector": "Information Technology"
     },
     {
@@ -80,10 +80,10 @@
       "symbol": "HPQ",
       "qty": 155.385981604,
       "avg_entry_price": 31.534312,
-      "current_price": 27.2,
-      "market_value": 4226.4987,
-      "unrealized_pl": -673.491324,
-      "unrealized_plpc": -0.13745,
+      "current_price": 27.75,
+      "market_value": 4311.96099,
+      "unrealized_pl": -588.029034,
+      "unrealized_plpc": -0.12001,
       "sector": "Information Technology"
     },
     {
@@ -100,10 +100,10 @@
       "symbol": "INVH",
       "qty": 177.214828209,
       "avg_entry_price": 27.65,
-      "current_price": 27.25,
-      "market_value": 4829.104069,
-      "unrealized_pl": -70.885931,
-      "unrealized_plpc": -0.01447,
+      "current_price": 27.32,
+      "market_value": 4841.509107,
+      "unrealized_pl": -58.480893,
+      "unrealized_plpc": -0.01193,
       "sector": "Real Estate"
     },
     {
@@ -120,30 +120,30 @@
       "symbol": "MRNA",
       "qty": 19.425903901,
       "avg_entry_price": 252.24,
-      "current_price": 219.25,
-      "market_value": 4259.12943,
-      "unrealized_pl": -640.86057,
-      "unrealized_plpc": -0.13079,
+      "current_price": 222.64,
+      "market_value": 4324.983245,
+      "unrealized_pl": -575.006755,
+      "unrealized_plpc": -0.11735,
       "sector": "Health Care"
     },
     {
       "symbol": "O",
       "qty": 81.449301861,
       "avg_entry_price": 60.16,
-      "current_price": 58.4,
-      "market_value": 4756.639229,
-      "unrealized_pl": -143.350771,
-      "unrealized_plpc": -0.02926,
+      "current_price": 58.52,
+      "market_value": 4766.413145,
+      "unrealized_pl": -133.576855,
+      "unrealized_plpc": -0.02726,
       "sector": "Real Estate"
     },
     {
       "symbol": "OKTA",
       "qty": 23.134985835,
       "avg_entry_price": 211.8,
-      "current_price": 209.75,
-      "market_value": 4852.563279,
-      "unrealized_pl": -47.426721,
-      "unrealized_plpc": -0.00968,
+      "current_price": 211.0,
+      "market_value": 4881.482011,
+      "unrealized_pl": -18.507989,
+      "unrealized_plpc": -0.00378,
       "sector": "Information Technology"
     },
     {
@@ -170,10 +170,10 @@
       "symbol": "STX",
       "qty": 9.611781321,
       "avg_entry_price": 509.79,
-      "current_price": 526.0,
-      "market_value": 5055.796975,
-      "unrealized_pl": 155.806975,
-      "unrealized_plpc": 0.0318,
+      "current_price": 528.02,
+      "market_value": 5075.212773,
+      "unrealized_pl": 175.222773,
+      "unrealized_plpc": 0.03576,
       "sector": "Information Technology"
     },
     {
@@ -200,10 +200,10 @@
       "symbol": "VLO",
       "qty": 13.871167728,
       "avg_entry_price": 353.25,
-      "current_price": 323.3,
-      "market_value": 4484.548526,
-      "unrealized_pl": -415.441474,
-      "unrealized_plpc": -0.08478,
+      "current_price": 327.04,
+      "market_value": 4536.426694,
+      "unrealized_pl": -363.563306,
+      "unrealized_plpc": -0.0742,
       "sector": "Energy"
     }
   ],
