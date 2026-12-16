@@ -205,3 +205,21 @@ def test_fundamental_feature_set_live(prices, tmp_project, monkeypatch):
     assert out["retrained"] and "fund_roe" in ml.saved_features()
     assert set(broker.positions()) <= set(with_data)
 
+
+
+def test_equity_gaps_are_filled_from_alpaca_history(tmp_project):
+    from bot.report import update_equity_log
+    from bot.run_daily import fill_equity_gaps
+
+    update_equity_log("2026-12-04", 100000.0, 728.08)   # Start
+    update_equity_log("2026-12-11", 94953.67, 705.29)
+    spy = pd.Series([728.08, 700.0, 705.29, 698.0, 688.57],
+                    index=pd.to_datetime(["2026-12-04", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15"]))
+    history = {date(2026, 12, 4): 99990.0, date(2026, 12, 10): 95935.65,
+               date(2026, 12, 14): 95827.56, date(2026, 12, 15): 94482.32}
+    log = fill_equity_gaps(history, spy, "2026-12-14", "2026-12-04")
+    rows = dict(zip(log["date"], log["equity"]))
+    assert rows["2026-12-14"] == 95827.56 and rows["2026-12-10"] == 95935.65   # Lücken gefüllt
+    assert rows["2026-12-04"] == 100000.0          # Startwert bleibt
+    assert rows["2026-12-11"] == 94953.67          # kein Verlaufswert: bleibt wie er war
+    assert "2026-12-15" not in rows                # nach dem bearbeiteten Tag: noch nicht

@@ -116,3 +116,12 @@ def test_queued_orders_when_market_closed(fake_broker):
     assert fake_broker.client.polls == {"id0": 0, "id1": 0}  # kein Warten auf die Ausführung
     assert all(r["status"] == "eingereiht" for r in results)
     assert fake_broker.client.submitted[-1].notional == 4000  # nicht verkleinert
+
+
+def test_equity_history_uses_new_york_dates(fake_broker):
+    # Alpaca: Zeitstempel je Tag um Mitternacht New York (05:00 UTC im Winter)
+    stamps = [int(datetime(2026, 12, d, 5, 0, tzinfo=timezone.utc).timestamp()) for d in (3, 4, 7)]
+    fake_broker.client.get_portfolio_history = lambda req: SimpleNamespace(
+        timestamp=stamps, equity=[0.0, 100000.0, 99747.81])
+    from datetime import date
+    assert fake_broker.equity_history() == {date(2026, 12, 4): 100000.0, date(2026, 12, 7): 99747.81}

@@ -219,7 +219,7 @@ def run(
 
     # 4. Protokoll und Bericht
     if prices is None or bench not in prices.close.columns:
-        prices_bench = price_loader([bench], ts_today - pd.Timedelta(days=10))
+        prices_bench = price_loader([bench], ts_today - pd.Timedelta(days=30))
     else:
         prices_bench = prices
     bench_series = prices_bench.close[bench].dropna()
@@ -235,6 +235,11 @@ def run(
         # Nach Börsenschluss: equity = Wert zum Schluss des nachgeholten Tages.
         equity_close = account.equity if catch_up else account.last_equity
         equity_log = update_equity_log(last_day, equity_close, bench_close)
+        try:  # Lücken füllen (Tage ohne eigenen Lauf), mit den Werten aus dem Verlauf bei Alpaca
+            equity_log = fill_equity_gaps(broker.equity_history(), bench_series, last_day,
+                                          state.start_date) or equity_log
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Depotverlauf von Alpaca nicht abrufbar: %s", exc)
         try:  # Diagramm ist nur Anzeige: Fehler dürfen den Lauf nicht stören
             write_performance_chart(equity_log, config.REPORT_DIR / "performance.svg")
         except Exception as exc:  # noqa: BLE001
@@ -249,6 +254,22 @@ def run(
     log.info("Fertig. Depotwert: %.2f $", account.equity)
     return {"status": "ok", "retrained": need_retrain, "rebalanced": need_rebalance,
             "orders": results, "equity": account.equity}
+
+
+def fill_equity_gaps(history: dict, bench_series: pd.Series, last_day: str,
+                     start_day: str | None) -> pd.DataFrame | None:
+    """
+    Trägt für jeden Börsentag (ab Start, bis last_day) den Depotwert zum Schluss aus dem
+    Alpaca Verlauf ein. So fehlt im Protokoll kein Tag, auch wenn an dem Tag kein Lauf kam.
+    """
+    result = None
+    for ts, spy in bench_series.items():
+        day = ts.date()
+        iso = day.isoformat()
+        if iso > last_day or (start_day and iso <= start_day) or day not in history:
+            continue
+        result = update_equity_log(iso, history[day], float(spy))
+    return result
 
 
 def main(argv: list[str] | None = None) -> None:

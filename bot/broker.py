@@ -91,6 +91,23 @@ class AlpacaPaperBroker:
         done = [day for (day, _, _), (_, next_open, _) in zip(sessions, sessions[1:]) if next_open <= now]
         return max(done) if done else None
 
+    def equity_history(self, days: int = 30) -> dict:
+        """
+        Depotwert zum Börsenschluss der letzten Tage aus dem Verlauf bei Alpaca: {Datum: Wert}.
+        Alpaca gibt je Tag einen Zeitstempel um Mitternacht New Yorker Zeit zurück.
+        """
+        import pandas as pd
+        from alpaca.trading.requests import GetPortfolioHistoryRequest
+
+        hist = self.client.get_portfolio_history(GetPortfolioHistoryRequest(period=f"{days}D", timeframe="1D"))
+        out = {}
+        for ts, value in zip(hist.timestamp or [], hist.equity or []):
+            if value is None or float(value) <= 0:
+                continue  # Tage vor der ersten Einzahlung
+            day = pd.Timestamp(ts, unit="s", tz="UTC").tz_convert("America/New_York").date()
+            out[day] = float(value)
+        return out
+
     def account(self) -> AccountInfo:
         acc = self.client.get_account()
         if acc.trading_blocked:
@@ -298,6 +315,9 @@ class SimulatedBroker:
 
     def tradable_symbols(self) -> set[str]:
         return set(self.prices)
+
+    def equity_history(self, days: int = 30) -> dict:
+        return {}  # kein Verlauf im simulierten Depot
 
     def snapshot(self, order_limit: int = 50) -> dict:
         acc = self.account()
