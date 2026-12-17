@@ -1,13 +1,13 @@
 # Status des ML Trading Bots
 
-_Letzter Lauf: 2026-12-16 17:26 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
+_Letzter Lauf: 2026-12-17 15:14 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 ## Überblick
 
-* Depotwert: **95,371.97 $**
+* Depotwert: **98,469.19 $**
 * Davon Bargeld: 2,000.19 $
-* Rendite seit Start (2026-12-04): **-4.62%**
-* SPY im gleichen Zeitraum: **-5.43%**
+* Rendite seit Start (2026-12-04): **-1.52%**
+* SPY im gleichen Zeitraum: **-4.39%**
 
 ![Depotwert gegen SPY, beide starten bei 100](performance.svg)
 
@@ -19,26 +19,26 @@ _Letzter Lauf: 2026-12-16 17:26 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 | Aktie | Wert ($) | Anteil | Branche |
 | --- | --- | --- | --- |
-| STX | 5,264.42 | 5.5% | Information Technology |
-| HUM | 4,950.18 | 5.2% | Health Care |
-| UDR | 4,853.08 | 5.1% | Real Estate |
-| INVH | 4,814.04 | 5.0% | Real Estate |
-| O | 4,749.63 | 5.0% | Real Estate |
-| OKTA | 4,747.30 | 5.0% | Information Technology |
-| CRL | 4,734.62 | 5.0% | Health Care |
-| BE | 4,706.34 | 4.9% | Industrials |
-| FRT | 4,699.48 | 4.9% | Real Estate |
-| CMS | 4,696.00 | 4.9% | Utilities |
-| CRWD | 4,635.16 | 4.9% | Information Technology |
-| FE | 4,633.59 | 4.9% | Utilities |
-| DUK | 4,623.72 | 4.8% | Utilities |
-| VLO | 4,608.14 | 4.8% | Energy |
-| VEEV | 4,572.98 | 4.8% | Health Care |
-| PSX | 4,569.90 | 4.8% | Energy |
-| PPL | 4,489.13 | 4.7% | Utilities |
-| MPC | 4,435.83 | 4.7% | Energy |
-| HPQ | 4,354.69 | 4.6% | Information Technology |
-| MRNA | 4,233.68 | 4.4% | Health Care |
+| STX | 5,924.99 | 6.0% | Information Technology |
+| BE | 5,417.14 | 5.5% | Industrials |
+| MRNA | 5,117.56 | 5.2% | Health Care |
+| OKTA | 4,948.34 | 5.0% | Information Technology |
+| HUM | 4,896.91 | 5.0% | Health Care |
+| UDR | 4,872.78 | 4.9% | Real Estate |
+| CRL | 4,847.98 | 4.9% | Health Care |
+| INVH | 4,798.98 | 4.9% | Real Estate |
+| CRWD | 4,791.92 | 4.9% | Information Technology |
+| O | 4,741.16 | 4.8% | Real Estate |
+| VLO | 4,720.15 | 4.8% | Energy |
+| CMS | 4,708.68 | 4.8% | Utilities |
+| FRT | 4,673.87 | 4.7% | Real Estate |
+| PSX | 4,645.88 | 4.7% | Energy |
+| FE | 4,635.16 | 4.7% | Utilities |
+| DUK | 4,626.14 | 4.7% | Utilities |
+| VEEV | 4,573.93 | 4.6% | Health Care |
+| MPC | 4,570.89 | 4.6% | Energy |
+| PPL | 4,484.54 | 4.6% | Utilities |
+| HPQ | 4,472.01 | 4.5% | Information Technology |
 
 ## Orders dieses Laufs
 
