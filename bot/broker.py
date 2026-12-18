@@ -296,6 +296,7 @@ class SimulatedBroker:
     shares: dict[str, float] = field(default_factory=dict)
     is_open: bool = True
     last_closed: object = None  # letzter abgeschlossener Börsentag (date), für geschlossene Börse
+    history: dict = field(default_factory=dict)  # Depotwert je Tag, wie der Verlauf bei Alpaca
 
     def market_is_open(self) -> bool:
         return self.is_open
@@ -317,7 +318,7 @@ class SimulatedBroker:
         return set(self.prices)
 
     def equity_history(self, days: int = 30) -> dict:
-        return {}  # kein Verlauf im simulierten Depot
+        return dict(self.history)
 
     def snapshot(self, order_limit: int = 50) -> dict:
         acc = self.account()

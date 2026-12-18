@@ -236,8 +236,9 @@ def run(
         equity_close = account.equity if catch_up else account.last_equity
         equity_log = update_equity_log(last_day, equity_close, bench_close)
         try:  # Lücken füllen (Tage ohne eigenen Lauf), mit den Werten aus dem Verlauf bei Alpaca
-            equity_log = fill_equity_gaps(broker.equity_history(), bench_series, last_day,
-                                          state.start_date) or equity_log
+            filled = fill_equity_gaps(broker.equity_history(), bench_series, last_day, state.start_date)
+            if filled is not None:
+                equity_log = filled
         except Exception as exc:  # noqa: BLE001
             log.warning("Depotverlauf von Alpaca nicht abrufbar: %s", exc)
         try:  # Diagramm ist nur Anzeige: Fehler dürfen den Lauf nicht stören

@@ -223,3 +223,17 @@ def test_equity_gaps_are_filled_from_alpaca_history(tmp_project):
     assert rows["2026-12-04"] == 100000.0          # Startwert bleibt
     assert rows["2026-12-11"] == 94953.67          # kein Verlaufswert: bleibt wie er war
     assert "2026-12-15" not in rows                # nach dem bearbeiteten Tag: noch nicht
+
+
+def test_daily_run_fills_gaps_without_warning(prices, tmp_project, caplog):
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10)
+    days = prices.close.index[-4:-1]
+    broker = SimulatedBroker(cash=100_000, prices=prices.close.iloc[-1].to_dict(),
+                             history={d.date(): 90_000.0 + i for i, d in enumerate(days)})
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    from bot.state import BotState, save_state
+    save_state(BotState(start_date=days[0].date().isoformat(), start_equity=100_000.0, start_benchmark=1.0))
+    run(broker, make_loader(prices), universe, prices.close.index[-1].date(), settings)
+    assert "Depotverlauf" not in caplog.text
+    log_days = set(pd.read_csv(tmp_project / "reports" / "equity_log.csv")["date"])
+    assert {d.date().isoformat() for d in days[1:]} <= log_days   # erster Tag = Start, bleibt
