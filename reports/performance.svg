@@ -32,20 +32,20 @@
 <text class="t2" x="48" y="68.0" font-size="11" text-anchor="end">102</text>
 <line class="axis" x1="56" x2="570" y1="111.2" y2="111.2" stroke-width="1"/>
 <text class="t2" x="56.0" y="326" font-size="11" text-anchor="middle">04.12.26</text>
-<text class="t2" x="158.8" y="326" font-size="11" text-anchor="middle">08.12.26</text>
-<text class="t2" x="261.6" y="326" font-size="11" text-anchor="middle">10.12.26</text>
-<text class="t2" x="364.4" y="326" font-size="11" text-anchor="middle">14.12.26</text>
-<text class="t2" x="467.2" y="326" font-size="11" text-anchor="middle">16.12.26</text>
-<text class="t2" x="570.0" y="326" font-size="11" text-anchor="middle">18.12.26</text>
-<polyline class="s1" points="56.0,111.2 107.4,117.2 158.8,123.2 210.2,135.8 261.6,196.7 313.0,230.3 364.4,237.5 415.8,250.8 467.2,209.1 518.6,146.0 570.0,122.9" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle class="k1" cx="570.0" cy="122.9" r="4" style="stroke: var(--ring)" stroke-width="2"/>
-<polyline class="s2" points="56.0,111.2 107.4,141.3 158.8,130.9 210.2,129.6 261.6,198.3 313.0,192.5 364.4,217.9 415.8,246.5 467.2,222.0 518.6,147.8 570.0,113.4" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle class="k2" cx="570.0" cy="113.4" r="4" style="stroke: var(--ring)" stroke-width="2"/>
-<rect class="k2" x="584" y="104.4" width="10" height="3" rx="1.5"/>
-<text class="t1" x="598" y="110.4" font-size="12" font-weight="600">SPY (S&amp;P 500)</text>
-<text class="t2" x="598" y="125.4" font-size="12">−0,1 %</text>
-<line class="leader" x1="576" y1="122.9" x2="582" y2="143.4" stroke-width="1"/>
-<rect class="k1" x="584" y="134.4" width="10" height="3" rx="1.5"/>
-<text class="t1" x="598" y="140.4" font-size="12" font-weight="600">ML Bot</text>
-<text class="t2" x="598" y="155.4" font-size="12">−0,5 %</text>
+<text class="t2" x="149.5" y="326" font-size="11" text-anchor="middle">08.12.26</text>
+<text class="t2" x="242.9" y="326" font-size="11" text-anchor="middle">10.12.26</text>
+<text class="t2" x="383.1" y="326" font-size="11" text-anchor="middle">15.12.26</text>
+<text class="t2" x="476.5" y="326" font-size="11" text-anchor="middle">17.12.26</text>
+<text class="t2" x="570.0" y="326" font-size="11" text-anchor="middle">21.12.26</text>
+<polyline class="s1" points="56.0,111.2 102.7,117.2 149.5,123.2 196.2,135.8 242.9,196.7 289.6,230.3 336.4,237.5 383.1,250.8 429.8,209.1 476.5,146.0 523.3,122.9 570.0,120.1" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle class="k1" cx="570.0" cy="120.1" r="4" style="stroke: var(--ring)" stroke-width="2"/>
+<polyline class="s2" points="56.0,111.2 102.7,141.3 149.5,130.9 196.2,129.6 242.9,198.3 289.6,192.5 336.4,217.9 383.1,246.5 429.8,222.0 476.5,147.8 523.3,113.4 570.0,100.2" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle class="k2" cx="570.0" cy="100.2" r="4" style="stroke: var(--ring)" stroke-width="2"/>
+<rect class="k2" x="584" y="91.2" width="10" height="3" rx="1.5"/>
+<text class="t1" x="598" y="97.2" font-size="12" font-weight="600">SPY (S&amp;P 500)</text>
+<text class="t2" x="598" y="112.2" font-size="12">+0,5 %</text>
+<line class="leader" x1="576" y1="120.1" x2="582" y2="130.2" stroke-width="1"/>
+<rect class="k1" x="584" y="121.2" width="10" height="3" rx="1.5"/>
+<text class="t1" x="598" y="127.2" font-size="12" font-weight="600">ML Bot</text>
+<text class="t2" x="598" y="142.2" font-size="12">−0,4 %</text>
 </svg>
