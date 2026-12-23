@@ -42,7 +42,7 @@ from .chart import write_performance_chart
 from .data import PriceData, load_prices, today_ny
 from .features import SECTOR_ETFS, assign_sectors, build_features, feature_columns, latest_features
 from .portfolio import filter_candidates, plan_orders, select_portfolio, target_weights
-from .report import append_trades, update_equity_log, write_status_report
+from .report import append_trades, refresh_benchmark, update_equity_log, write_status_report
 from .snapshot import save_snapshot
 from .state import BotState, load_state, save_state
 from .universe import load_sp500_sectors, load_sp500_tickers
@@ -241,6 +241,19 @@ def run(
                 equity_log = filled
         except Exception as exc:  # noqa: BLE001
             log.warning("Depotverlauf von Alpaca nicht abrufbar: %s", exc)
+        try:  # SPY seit dem Start mit einheitlicher Dividendenanpassung (fairer Vergleich)
+            if state.start_date:
+                full = price_loader([bench], pd.Timestamp(state.start_date) - pd.Timedelta(days=5))
+                bench_full = full.close[bench].dropna()
+                refreshed = refresh_benchmark(bench_full)
+                if refreshed is not None:
+                    equity_log = refreshed
+                start_ts = pd.Timestamp(state.start_date)
+                if start_ts in bench_full.index:
+                    state.start_benchmark = float(bench_full.loc[start_ts])
+                bench_close = float(bench_full.iloc[-1])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("SPY Vergleich konnte nicht aktualisiert werden: %s", exc)
         try:  # Diagramm ist nur Anzeige: Fehler dürfen den Lauf nicht stören
             write_performance_chart(equity_log, config.REPORT_DIR / "performance.svg")
         except Exception as exc:  # noqa: BLE001

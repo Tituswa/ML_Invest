@@ -237,3 +237,24 @@ def test_daily_run_fills_gaps_without_warning(prices, tmp_project, caplog):
     assert "Depotverlauf" not in caplog.text
     log_days = set(pd.read_csv(tmp_project / "reports" / "equity_log.csv")["date"])
     assert {d.date().isoformat() for d in days[1:]} <= log_days   # erster Tag = Start, bleibt
+
+
+def test_spy_comparison_uses_one_dividend_adjustment(prices, tmp_project):
+    """Nach einer Dividende bekommen alle Tage, auch der Starttag, die neuen angepassten SPY Kurse."""
+    from bot.report import update_equity_log
+    from bot.state import BotState, save_state
+
+    settings = replace(SETTINGS, top_n=10, keep_rank=20, history_years=10)
+    start = prices.close.index[-5]
+    old_spy = float(prices.close["SPY"].loc[start]) * 1.003   # Kurs vor der rückwirkenden Anpassung
+    save_state(BotState(start_date=start.date().isoformat(), start_equity=100_000.0, start_benchmark=old_spy))
+    update_equity_log(start.date().isoformat(), 100_000.0, old_spy)
+
+    broker = SimulatedBroker(cash=100_000, prices=prices.close.iloc[-1].to_dict())
+    universe = [s for s in prices.close.columns if s != "SPY"]
+    run(broker, make_loader(prices), universe, prices.close.index[-1].date(), settings)
+
+    new_spy = round(float(prices.close["SPY"].loc[start]), 4)
+    assert load_state().start_benchmark == float(prices.close["SPY"].loc[start])
+    log = pd.read_csv(tmp_project / "reports" / "equity_log.csv")
+    assert log.loc[log["date"] == start.date().isoformat(), "benchmark"].iloc[0] == new_spy

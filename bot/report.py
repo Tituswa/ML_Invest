@@ -40,6 +40,22 @@ def update_equity_log(day: str, equity: float, benchmark_price: float | None) ->
     return log
 
 
+def refresh_benchmark(bench: pd.Series) -> pd.DataFrame | None:
+    """
+    Schreibt die SPY Kurse im Protokoll neu, mit den aktuell angepassten Kursen.
+    Nach einer Dividende werden alle älteren SPY Kurse rückwirkend angepasst. Damit der
+    Vergleich fair bleibt (dein Depot bekommt die Dividenden ja auch), müssen alle Tage
+    im Protokoll dieselbe Anpassung haben.
+    """
+    if not config.EQUITY_LOG_FILE.exists():
+        return None
+    log = pd.read_csv(config.EQUITY_LOG_FILE, dtype={"date": str})
+    by_day = {ts.date().isoformat(): round(float(v), 4) for ts, v in bench.dropna().items()}
+    log["benchmark"] = [by_day.get(d, b) for d, b in zip(log["date"], log["benchmark"])]
+    log.to_csv(config.EQUITY_LOG_FILE, index=False)
+    return log
+
+
 def append_trades(day: str, results: list[dict]) -> None:
     if not results:
         return
