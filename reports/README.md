@@ -1,13 +1,13 @@
 # Status des ML Trading Bots
 
-_Letzter Lauf: 2026-12-23 15:54 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
+_Letzter Lauf: 2026-12-24 17:50 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 ## Überblick
 
-* Depotwert: **99,751.43 $**
+* Depotwert: **101,249.75 $**
 * Davon Bargeld: 1,991.47 $
-* Rendite seit Start (2026-12-04): **-0.24%**
-* SPY im gleichen Zeitraum: **+0.09%**
+* Rendite seit Start (2026-12-04): **+1.26%**
+* SPY im gleichen Zeitraum: **+1.20%**
 
 ![Depotwert gegen SPY, beide starten bei 100](performance.svg)
 
@@ -19,26 +19,26 @@ _Letzter Lauf: 2026-12-23 15:54 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 | Aktie | Wert ($) | Anteil | Branche |
 | --- | --- | --- | --- |
-| HPQ | 5,107.84 | 5.1% | Information Technology |
-| OKTA | 4,986.18 | 5.0% | Information Technology |
-| O | 4,968.07 | 5.0% | Real Estate |
-| UDR | 4,961.41 | 5.0% | Real Estate |
-| PSX | 4,956.19 | 5.0% | Energy |
-| INVH | 4,953.66 | 5.0% | Real Estate |
-| VLO | 4,951.11 | 5.0% | Energy |
-| MRNA | 4,940.30 | 5.0% | Health Care |
-| MPC | 4,921.87 | 4.9% | Energy |
-| CRWD | 4,912.91 | 4.9% | Information Technology |
-| FRT | 4,887.88 | 4.9% | Real Estate |
-| VEEV | 4,878.91 | 4.9% | Health Care |
-| CRL | 4,851.55 | 4.9% | Health Care |
-| TGT | 4,850.83 | 4.9% | Consumer Staples |
-| BBY | 4,844.28 | 4.9% | Consumer Discretionary |
-| PWR | 4,827.29 | 4.8% | Industrials |
-| BEN | 4,808.75 | 4.8% | Financials |
-| RVTY | 4,789.82 | 4.8% | Health Care |
-| STX | 4,788.22 | 4.8% | Information Technology |
-| SN | 4,573.79 | 4.6% | Consumer Discretionary |
+| HPQ | 5,315.73 | 5.3% | Information Technology |
+| MRNA | 5,181.54 | 5.1% | Health Care |
+| UDR | 5,068.43 | 5.0% | Real Estate |
+| INVH | 5,059.52 | 5.0% | Real Estate |
+| OKTA | 5,052.22 | 5.0% | Information Technology |
+| O | 5,029.41 | 5.0% | Real Estate |
+| CRL | 5,000.07 | 4.9% | Health Care |
+| PSX | 4,990.14 | 4.9% | Energy |
+| CRWD | 4,966.33 | 4.9% | Information Technology |
+| FRT | 4,945.49 | 4.9% | Real Estate |
+| PWR | 4,945.20 | 4.9% | Industrials |
+| VLO | 4,943.54 | 4.9% | Energy |
+| MPC | 4,942.35 | 4.9% | Energy |
+| VEEV | 4,912.97 | 4.9% | Health Care |
+| BEN | 4,880.24 | 4.8% | Financials |
+| STX | 4,858.38 | 4.8% | Information Technology |
+| BBY | 4,857.69 | 4.8% | Consumer Discretionary |
+| RVTY | 4,823.65 | 4.8% | Health Care |
+| TGT | 4,807.69 | 4.7% | Consumer Staples |
+| SN | 4,677.71 | 4.6% | Consumer Discretionary |
 
 ## Orders dieses Laufs
 
