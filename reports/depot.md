@@ -1,39 +1,39 @@
 # Depot (Momentaufnahme)
 
-_Stand: 2026-12-25 01:41 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
+_Stand: 2026-12-26 01:35 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 ## Konto
 
-* Depotwert: **101,160.58 $**
+* Depotwert: **101,211.81 $**
 * Bargeld: 1,991.47 $
-* Veränderung seit letztem Börsenschluss: **+0.55%**
+* Veränderung seit letztem Börsenschluss: **-0.00%**
 
 ## Positionen
 
 | Aktie | Branche | Stück | Einstand ($) | Kurs ($) | Wert ($) | Anteil | G/V ($) | G/V (%) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | HPQ | Information Technology | 161.1560 | 31.49 | 32.94 | 5,308.48 | 5.2% | 234.12 | +4.61% |
+| MRNA | Health Care | 20.3926 | 251.61 | 250.86 | 5,115.68 | 5.1% | -15.25 | -0.30% |
 | UDR | Real Estate | 131.3064 | 37.32 | 38.71 | 5,082.87 | 5.0% | 182.88 | +3.73% |
 | INVH | Real Estate | 179.4156 | 27.64 | 28.29 | 5,075.67 | 5.0% | 115.93 | +2.34% |
-| MRNA | Health Care | 20.3926 | 251.61 | 248.85 | 5,074.62 | 5.0% | -56.31 | -1.10% |
-| OKTA | Information Technology | 21.9404 | 211.80 | 230.61 | 5,059.68 | 5.0% | 412.70 | +8.88% |
-| O | Real Estate | 84.0195 | 60.09 | 59.80 | 5,024.37 | 5.0% | -24.59 | -0.49% |
-| CRL | Health Care | 13.8997 | 346.67 | 360.28 | 5,007.78 | 5.0% | 189.20 | +3.93% |
+| OKTA | Information Technology | 21.9404 | 211.80 | 230.47 | 5,056.61 | 5.0% | 409.63 | +8.82% |
+| O | Real Estate | 84.0195 | 60.09 | 59.93 | 5,035.29 | 5.0% | -13.67 | -0.27% |
+| CRL | Health Care | 13.8997 | 346.67 | 360.28 | 5,007.78 | 4.9% | 189.20 | +3.93% |
 | PSX | Energy | 19.7352 | 250.83 | 252.81 | 4,989.25 | 4.9% | 39.12 | +0.79% |
-| CRWD | Information Technology | 19.1469 | 247.56 | 259.50 | 4,968.63 | 4.9% | 228.61 | +4.82% |
+| CRWD | Information Technology | 19.1469 | 247.56 | 259.64 | 4,971.31 | 4.9% | 231.29 | +4.88% |
 | FRT | Real Estate | 44.8367 | 112.76 | 110.40 | 4,949.98 | 4.9% | -106.01 | -2.10% |
-| MPC | Energy | 13.4764 | 372.68 | 367.01 | 4,945.99 | 4.9% | -76.43 | -1.52% |
 | VLO | Energy | 13.5306 | 353.25 | 365.52 | 4,945.70 | 4.9% | 166.02 | +3.47% |
 | PWR | Industrials | 7.3921 | 658.73 | 667.85 | 4,936.81 | 4.9% | 67.45 | +1.39% |
+| MPC | Energy | 13.4764 | 372.68 | 366.14 | 4,934.26 | 4.9% | -88.16 | -1.75% |
 | VEEV | Health Care | 17.8990 | 281.38 | 274.38 | 4,911.13 | 4.9% | -125.27 | -2.49% |
-| BBY | Consumer Discretionary | 52.5809 | 92.61 | 92.90 | 4,885.02 | 4.8% | 15.66 | +0.32% |
-| BEN | Financials | 155.4216 | 31.33 | 31.35 | 4,872.55 | 4.8% | 3.19 | +0.07% |
+| BEN | Financials | 155.4216 | 31.33 | 31.39 | 4,878.69 | 4.8% | 9.33 | +0.19% |
+| BBY | Consumer Discretionary | 52.5809 | 92.61 | 92.65 | 4,871.62 | 4.8% | 2.26 | +0.05% |
+| STX | Information Technology | 8.0509 | 509.79 | 601.03 | 4,838.82 | 4.8% | 734.56 | +17.90% |
 | RVTY | Health Care | 30.4735 | 159.79 | 158.55 | 4,831.57 | 4.8% | -37.79 | -0.78% |
-| STX | Information Technology | 8.0509 | 509.79 | 599.00 | 4,822.48 | 4.8% | 718.22 | +17.50% |
-| TGT | Consumer Staples | 30.3784 | 160.29 | 157.87 | 4,795.99 | 4.7% | -73.37 | -1.51% |
+| TGT | Consumer Staples | 30.3784 | 160.29 | 157.95 | 4,798.27 | 4.7% | -71.09 | -1.46% |
 | SN | Consumer Discretionary | 19.0321 | 255.85 | 245.93 | 4,680.56 | 4.6% | -188.80 | -3.88% |
 
-Summe Positionen: **99,169.11 $**, Gewinn/Verlust gesamt: **1,684.52 $**
+Summe Positionen: **99,220.34 $**, Gewinn/Verlust gesamt: **1,735.75 $**
 
 ## Letzte Orders (45)
 
