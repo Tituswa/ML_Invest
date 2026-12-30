@@ -1,13 +1,13 @@
 # Status des ML Trading Bots
 
-_Letzter Lauf: 2026-12-29 18:10 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
+_Letzter Lauf: 2026-12-30 15:22 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 ## Überblick
 
-* Depotwert: **102,032.94 $**
+* Depotwert: **102,829.28 $**
 * Davon Bargeld: 1,991.47 $
-* Rendite seit Start (2026-12-04): **+2.05%**
-* SPY im gleichen Zeitraum: **+1.77%**
+* Rendite seit Start (2026-12-04): **+2.84%**
+* SPY im gleichen Zeitraum: **+1.46%**
 
 ![Depotwert gegen SPY, beide starten bei 100](performance.svg)
 
@@ -19,26 +19,26 @@ _Letzter Lauf: 2026-12-29 18:10 UTC_ (Alpaca **Papierdepot**, kein echtes Geld)
 
 | Aktie | Wert ($) | Anteil | Branche |
 | --- | --- | --- | --- |
-| HPQ | 5,302.03 | 5.2% | Information Technology |
-| OKTA | 5,279.97 | 5.2% | Information Technology |
-| PSX | 5,154.14 | 5.1% | Energy |
-| VLO | 5,099.48 | 5.0% | Energy |
-| MRNA | 5,089.56 | 5.0% | Health Care |
-| MPC | 5,064.04 | 5.0% | Energy |
-| CRWD | 5,031.43 | 4.9% | Information Technology |
-| UDR | 5,031.00 | 4.9% | Real Estate |
-| O | 5,024.87 | 4.9% | Real Estate |
-| CRL | 4,999.51 | 4.9% | Health Care |
-| BBY | 4,973.63 | 4.9% | Consumer Discretionary |
-| FRT | 4,954.91 | 4.9% | Real Estate |
-| PWR | 4,951.44 | 4.9% | Industrials |
-| VEEV | 4,944.15 | 4.8% | Health Care |
-| INVH | 4,943.80 | 4.8% | Real Estate |
-| TGT | 4,896.40 | 4.8% | Consumer Staples |
-| STX | 4,881.01 | 4.8% | Information Technology |
-| BEN | 4,869.36 | 4.8% | Financials |
-| RVTY | 4,811.00 | 4.7% | Health Care |
-| SN | 4,739.75 | 4.6% | Consumer Discretionary |
+| OKTA | 5,701.00 | 5.5% | Information Technology |
+| CRWD | 5,336.54 | 5.2% | Information Technology |
+| MRNA | 5,295.44 | 5.1% | Health Care |
+| HPQ | 5,277.05 | 5.1% | Information Technology |
+| PSX | 5,121.28 | 5.0% | Energy |
+| MPC | 5,053.53 | 4.9% | Energy |
+| VLO | 5,039.87 | 4.9% | Energy |
+| CRL | 5,037.11 | 4.9% | Health Care |
+| BBY | 5,017.27 | 4.9% | Consumer Discretionary |
+| VEEV | 5,003.31 | 4.9% | Health Care |
+| O | 4,998.32 | 4.9% | Real Estate |
+| UDR | 4,992.27 | 4.9% | Real Estate |
+| FRT | 4,954.91 | 4.8% | Real Estate |
+| PWR | 4,948.52 | 4.8% | Industrials |
+| INVH | 4,912.40 | 4.8% | Real Estate |
+| STX | 4,895.34 | 4.8% | Information Technology |
+| TGT | 4,890.02 | 4.8% | Consumer Staples |
+| BEN | 4,828.17 | 4.7% | Financials |
+| RVTY | 4,826.24 | 4.7% | Health Care |
+| SN | 4,704.92 | 4.6% | Consumer Discretionary |
 
 ## Orders dieses Laufs
 
