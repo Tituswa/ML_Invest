@@ -1,9 +1,9 @@
 {
-  "created_at": "2027-01-01T02:03:56+00:00",
+  "created_at": "2027-01-02T02:10:11+00:00",
   "account": {
-    "equity": 100986.69,
+    "equity": 101084.86,
     "cash": 1991.47,
-    "last_equity": 101974.29929009711
+    "last_equity": 101084.86056654055
   },
   "positions": [
     {
@@ -40,10 +40,10 @@
       "symbol": "CRWD",
       "qty": 19.146926187,
       "avg_entry_price": 247.56,
-      "current_price": 268.5,
-      "market_value": 5140.949681,
-      "unrealized_pl": 400.936634,
-      "unrealized_plpc": 0.08459,
+      "current_price": 269.57,
+      "market_value": 5161.436892,
+      "unrealized_pl": 421.423845,
+      "unrealized_plpc": 0.08891,
       "sector": "Information Technology"
     },
     {
@@ -90,30 +90,30 @@
       "symbol": "MRNA",
       "qty": 20.39255215,
       "avg_entry_price": 251.608036,
-      "current_price": 254.7077,
-      "market_value": 5194.140055,
-      "unrealized_pl": 63.21006,
-      "unrealized_plpc": 0.01232,
+      "current_price": 255.01,
+      "market_value": 5200.304724,
+      "unrealized_pl": 69.374729,
+      "unrealized_plpc": 0.01352,
       "sector": "Health Care"
     },
     {
       "symbol": "O",
       "qty": 84.019522702,
       "avg_entry_price": 60.0927,
-      "current_price": 57.81,
-      "market_value": 4857.168607,
-      "unrealized_pl": -191.791365,
-      "unrealized_plpc": -0.03799,
+      "current_price": 57.68,
+      "market_value": 4846.246069,
+      "unrealized_pl": -202.713903,
+      "unrealized_plpc": -0.04015,
       "sector": "Real Estate"
     },
     {
       "symbol": "OKTA",
       "qty": 21.940432252,
       "avg_entry_price": 211.8,
-      "current_price": 249.1,
-      "market_value": 5465.361674,
-      "unrealized_pl": 818.378123,
-      "unrealized_plpc": 0.17611,
+      "current_price": 248.97,
+      "market_value": 5462.509418,
+      "unrealized_pl": 815.525867,
+      "unrealized_plpc": 0.1755,
       "sector": "Information Technology"
     },
     {
@@ -150,30 +150,30 @@
       "symbol": "SN",
       "qty": 19.032089114,
       "avg_entry_price": 255.85,
-      "current_price": 237.31,
-      "market_value": 4516.505068,
-      "unrealized_pl": -352.854932,
-      "unrealized_plpc": -0.07246,
+      "current_price": 239.71,
+      "market_value": 4562.182082,
+      "unrealized_pl": -307.177918,
+      "unrealized_plpc": -0.06308,
       "sector": "Consumer Discretionary"
     },
     {
       "symbol": "STX",
       "qty": 8.050880876,
       "avg_entry_price": 509.79,
-      "current_price": 597.2622,
-      "market_value": 4808.486824,
-      "unrealized_pl": 704.228262,
-      "unrealized_plpc": 0.17158,
+      "current_price": 599.93,
+      "market_value": 4829.964964,
+      "unrealized_pl": 725.706402,
+      "unrealized_plpc": 0.17682,
       "sector": "Information Technology"
     },
     {
       "symbol": "TGT",
       "qty": 30.378439079,
       "avg_entry_price": 160.29,
-      "current_price": 156.5,
-      "market_value": 4754.225716,
-      "unrealized_pl": -115.134284,
-      "unrealized_plpc": -0.02364,
+      "current_price": 156.95,
+      "market_value": 4767.896013,
+      "unrealized_pl": -101.463987,
+      "unrealized_plpc": -0.02084,
       "sector": "Consumer Staples"
     },
     {
@@ -190,20 +190,20 @@
       "symbol": "VEEV",
       "qty": 17.899012665,
       "avg_entry_price": 281.378649,
-      "current_price": 277.0,
-      "market_value": 4958.026508,
-      "unrealized_pl": -78.373494,
-      "unrealized_plpc": -0.01556,
+      "current_price": 277.59,
+      "market_value": 4968.586926,
+      "unrealized_pl": -67.813076,
+      "unrealized_plpc": -0.01346,
       "sector": "Health Care"
     },
     {
       "symbol": "VLO",
       "qty": 13.53058826,
       "avg_entry_price": 353.25,
-      "current_price": 379.0,
-      "market_value": 5128.092951,
-      "unrealized_pl": 348.412648,
-      "unrealized_plpc": 0.07289,
+      "current_price": 378.55,
+      "market_value": 5122.004186,
+      "unrealized_pl": 342.323883,
+      "unrealized_plpc": 0.07162,
       "sector": "Energy"
     }
   ],
